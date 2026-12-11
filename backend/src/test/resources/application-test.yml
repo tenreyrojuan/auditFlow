@@ -1,0 +1,21 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+
+app:
+  security:
+    jwt:
+      secret: test-only-256-bit-secret-key-for-auditflow-integration-tests!
+      expiration-ms: 3600000
+      issuer: auditflow-test
+  cors:
+    allowed-origins: http://localhost:5173
