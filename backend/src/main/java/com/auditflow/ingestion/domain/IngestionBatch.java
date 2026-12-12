@@ -115,4 +115,32 @@ public class IngestionBatch extends BaseAuditEntity {
     public Long getUploadedBy() {
         return uploadedBy;
     }
+
+    public void markProcessing() {
+        this.status = IngestionStatus.PROCESSING;
+        this.errorSummary = null;
+    }
+
+    public void markCompleted(int totalRows, int processedRows, int failedRows) {
+        this.status = IngestionStatus.COMPLETED;
+        this.totalRows = totalRows;
+        this.processedRows = processedRows;
+        this.failedRows = failedRows;
+        this.errorSummary = null;
+    }
+
+    public void markFailed(int totalRows, int processedRows, int failedRows, String errorSummary) {
+        this.status = IngestionStatus.FAILED;
+        this.totalRows = totalRows;
+        this.processedRows = processedRows;
+        this.failedRows = failedRows;
+        this.errorSummary = truncateErrorSummary(errorSummary);
+    }
+
+    private static String truncateErrorSummary(String errorSummary) {
+        if (errorSummary == null || errorSummary.isBlank()) {
+            return "Error desconocido durante el procesamiento del lote.";
+        }
+        return errorSummary.length() <= 500 ? errorSummary : errorSummary.substring(0, 500);
+    }
 }
