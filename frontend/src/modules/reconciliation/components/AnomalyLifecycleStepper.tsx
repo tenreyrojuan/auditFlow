@@ -45,7 +45,7 @@ export function AnomalyLifecycleStepper({ status }: AnomalyLifecycleStepperProps
   return (
     <div
       aria-label="Ciclo de vida de la anomalía"
-      className="shrink-0 border-b border-hairline bg-surface px-5 py-3"
+      className="rounded-md border border-hairline bg-surface px-5 py-3.5"
     >
       <ol className="grid grid-cols-4 gap-2">
         {steps.map((step, index) => {

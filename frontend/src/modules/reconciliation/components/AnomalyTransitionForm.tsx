@@ -55,7 +55,10 @@ export function AnomalyTransitionForm({
     : 'Registrar resolución';
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3.5 rounded-md border border-hairline p-4">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-3.5 rounded-md border border-hairline bg-surface p-5"
+    >
       <div>
         <h3 className="text-sm font-semibold tracking-tight text-ink">{formHeading}</h3>
         <p className="mt-0.5 text-xs text-ink-muted">

@@ -26,6 +26,6 @@ export interface DevAccountHint {
 }
 
 export const DEV_ACCOUNTS: readonly DevAccountHint[] = [
-  { email: 'admin@auditflow.local', role: 'ADMIN', roleLabel: 'ADMIN' },
-  { email: 'analyst@auditflow.local', role: 'ANALYST', roleLabel: 'ANALYST' },
+  { email: 'admin@auditflow.local', role: 'ADMIN', roleLabel: 'Administrador' },
+  { email: 'analyst@auditflow.local', role: 'ANALYST', roleLabel: 'Analista' },
 ];

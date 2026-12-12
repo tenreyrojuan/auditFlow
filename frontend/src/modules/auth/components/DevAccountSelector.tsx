@@ -24,10 +24,12 @@ export function DevAccountSelector({ disabled, onSelectEmail }: DevAccountSelect
             type="button"
             disabled={disabled}
             onClick={() => onSelectEmail(account.email)}
-            className="flex w-full items-center justify-between rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-left transition-colors hover:border-hairline-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30 disabled:opacity-50"
+            className="flex w-full items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-left transition-colors hover:border-hairline-strong hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60"
           >
-            <span className="font-mono text-xs text-ink">{account.email}</span>
-            <span className="rounded-md border border-hairline bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+            <span className="truncate font-mono text-xs text-ink" title={account.email}>
+              {account.email}
+            </span>
+            <span className="shrink-0 whitespace-nowrap rounded-md border border-hairline bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
               {account.roleLabel}
             </span>
           </button>

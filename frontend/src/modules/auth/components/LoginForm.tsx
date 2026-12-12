@@ -15,7 +15,7 @@ export interface LoginFormProps {
 }
 
 const INPUT_BASE_CLASS =
-  'w-full rounded-md border border-hairline-strong bg-surface py-2.5 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-brand focus:ring-2 focus:ring-brand-accent/30 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted';
+  'w-full rounded-md border border-hairline-strong bg-surface py-2.5 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-brand focus:ring-2 focus:ring-brand-accent/30 focus:outline-none disabled:cursor-not-allowed disabled:border-hairline disabled:bg-surface-subtle disabled:text-ink-muted';
 
 export function LoginForm({
   email,
@@ -97,8 +97,9 @@ export function LoginForm({
               type="button"
               disabled={isSubmitting}
               onClick={onToggleShowPassword}
+              aria-pressed={showPassword}
               aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-ink-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30 disabled:pointer-events-none"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-ink-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />

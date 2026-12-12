@@ -1,20 +1,23 @@
+import { Lock, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthContext';
-import { AuditEventDrawer } from '@/modules/audit/components/AuditEventDrawer';
 import { AuditFiltersBar } from '@/modules/audit/components/AuditFiltersBar';
 import { AuditLogsTable } from '@/modules/audit/components/AuditLogsTable';
 import { DEFAULT_AUDIT_PAGE_SIZE, parseEntityIdFilter } from '@/modules/audit/domain/audit.rules';
 import type { AuditFilters, AuditLogEntry } from '@/modules/audit/domain/audit.types';
 import { useAuditLogs } from '@/modules/audit/hooks/useAuditLogs';
+import { Button } from '@/shared/ui/Button';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { TablePagination } from '@/shared/ui/TablePagination';
 
 const INITIAL_FILTERS: AuditFilters = { entityType: '', entityId: '' };
 
 export function AuditPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [filters, setFilters] = useState<AuditFilters>(INITIAL_FILTERS);
   const [page, setPage] = useState(0);
-  const [selectedEvent, setSelectedEvent] = useState<AuditLogEntry | null>(null);
 
   const auditQuery = useAuditLogs({
     tenantId: user?.tenantId ?? '',
@@ -27,23 +30,49 @@ export function AuditPage() {
   const updateFilters = (nextFilters: AuditFilters) => {
     setFilters(nextFilters);
     setPage(0);
-    setSelectedEvent(null);
+  };
+
+  const handleInspectEvent = (entry: AuditLogEntry) => {
+    navigate(`/audit/${entry.id}`, { state: { event: entry } });
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader
+        title="Registro de auditoría"
+        meta={
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted">
+            <Lock className="h-3.5 w-3.5 text-brand-accent" aria-hidden="true" />
+            <span>Solo lectura</span>
+          </span>
+        }
+        subtitle="Bitácora contable inmutable con trazabilidad completa de movimientos, cambios de estado y cierres."
+        actions={
+          <Button
+            variant="primary"
+            size="md"
+            onClick={auditQuery.refetch}
+            disabled={auditQuery.isFetching}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${auditQuery.isFetching ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>Actualizar registro</span>
+          </Button>
+        }
+      />
+
       <AuditFiltersBar
         filters={filters}
-        isFetching={auditQuery.isFetching}
         onApply={updateFilters}
         onReset={() => updateFilters(INITIAL_FILTERS)}
-        onRefresh={auditQuery.refetch}
       />
+
       <section className="overflow-hidden rounded-md border border-hairline bg-surface">
         <AuditLogsTable
           entries={auditQuery.entries}
           totalPages={auditQuery.pageMeta.totalPages}
-          selectedEventId={selectedEvent?.id ?? null}
           hasActiveFilters={Boolean(filters.entityType || filters.entityId)}
           isLoading={auditQuery.isLoading}
           isFetching={auditQuery.isFetching}
@@ -51,8 +80,9 @@ export function AuditPage() {
           isForbidden={auditQuery.isForbidden}
           errorTitle={auditQuery.errorTitle}
           errorDetail={auditQuery.errorDetail}
-          onInspect={setSelectedEvent}
+          onInspect={handleInspectEvent}
           onRetry={auditQuery.refetch}
+          onResetFilters={() => updateFilters(INITIAL_FILTERS)}
         />
         {!auditQuery.isError && !auditQuery.isLoading && (
           <TablePagination
@@ -68,7 +98,6 @@ export function AuditPage() {
           />
         )}
       </section>
-      <AuditEventDrawer event={selectedEvent} onClose={() => setSelectedEvent(null)} />
     </div>
   );
 }

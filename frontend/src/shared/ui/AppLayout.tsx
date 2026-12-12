@@ -9,8 +9,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthContext';
 import type { UserRole } from '@/modules/auth/domain/auth.types';
 import { Button } from '@/shared/ui/Button';
@@ -39,15 +39,38 @@ const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'Administrador',
 };
 
-const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
-  ANALYST: 'border-hairline-strong bg-surface-subtle text-ink-muted',
-  SUPERVISOR: 'border-status-warn-border bg-status-warn-bg text-status-warn-fg',
-  ADMIN: 'border-brand/25 bg-brand-soft text-brand',
-};
+interface BreadcrumbSegment {
+  label: string;
+  to?: string;
+}
 
-function resolveSectionLabel(pathname: string): string {
+function resolveBreadcrumbs(pathname: string): readonly BreadcrumbSegment[] {
+  const uploadNewMatch = /^\/uploads\/new\/?$/.exec(pathname);
+  if (uploadNewMatch) {
+    return [
+      { label: 'Cargas CSV', to: '/uploads' },
+      { label: 'Importar CSV' },
+    ];
+  }
+
+  const anomalyDetailMatch = /^\/reconciliation\/([^/]+)\/?$/.exec(pathname);
+  if (anomalyDetailMatch) {
+    return [
+      { label: 'Conciliación', to: '/reconciliation' },
+      { label: `Anomalía #${decodeURIComponent(anomalyDetailMatch[1])}` },
+    ];
+  }
+
+  const auditDetailMatch = /^\/audit\/([^/]+)\/?$/.exec(pathname);
+  if (auditDetailMatch) {
+    return [
+      { label: 'Auditoría', to: '/audit' },
+      { label: `Evento #${decodeURIComponent(auditDetailMatch[1])}` },
+    ];
+  }
+
   const matched = NAV_ITEMS.find((item) => pathname.startsWith(item.to));
-  return matched ? matched.label : 'Panel Contable';
+  return [{ label: matched ? matched.label : 'Panel Contable' }];
 }
 
 export function AppLayout() {
@@ -55,6 +78,8 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (!item.allowedRoles) {
@@ -63,11 +88,36 @@ export function AppLayout() {
     return user ? item.allowedRoles.includes(user.role) : false;
   });
 
-  const currentSection = resolveSectionLabel(location.pathname);
+  const breadcrumbs = resolveBreadcrumbs(location.pathname);
+
+  const closeMobileMenu = useCallback((restoreFocus = true) => {
+    setMobileMenuOpen(false);
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => menuTriggerRef.current?.focus());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeMobileMenu(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen, closeMobileMenu]);
 
   const handleLogout = () => {
+    navigate('/login', { replace: true, state: null });
     logout();
-    navigate('/login', { replace: true });
   };
 
   return (
@@ -76,20 +126,21 @@ export function AppLayout() {
         <button
           type="button"
           aria-label="Cerrar menú lateral"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-20 bg-ink/25 lg:hidden"
+          onClick={() => closeMobileMenu(true)}
+          className="fixed inset-0 z-20 bg-ink/40 backdrop-blur-[1px] lg:hidden"
         />
       )}
 
       <aside
+        id="sidebar-navigation"
         className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-hairline bg-sidebar transition-transform duration-150 lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-hairline px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="bg-brand-gradient flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white">
-              <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
+            <div className="bg-brand-gradient flex h-8 w-8 shrink-0 items-center justify-center rounded text-white">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-ink">AuditFlow</p>
@@ -98,54 +149,63 @@ export function AppLayout() {
           </div>
 
           <button
+            ref={closeButtonRef}
             type="button"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={() => closeMobileMenu(true)}
             aria-label="Cerrar navegación"
-            className="rounded-md p-1 text-ink-muted hover:bg-surface-subtle hover:text-ink lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35 lg:hidden"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Navegación principal">
-          {visibleNavItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setMobileMenuOpen(false)}
-              className={({ isActive }) =>
-                `group relative flex items-center gap-3 overflow-hidden rounded-md border px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30 ${
-                  isActive
-                    ? 'border-hairline bg-surface font-medium text-ink'
-                    : 'border-transparent font-normal text-ink-muted hover:bg-surface-subtle hover:text-ink'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {isActive && (
-                    <span
+        <nav className="flex-1 px-3 py-4" aria-label="Navegación principal">
+          <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+            Módulos
+          </p>
+          <div className="space-y-0.5">
+            {visibleNavItems.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => closeMobileMenu(false)}
+                className={({ isActive }) =>
+                  `group relative flex min-h-11 items-center gap-3 overflow-hidden rounded border px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35 lg:min-h-0 ${
+                    isActive
+                      ? 'border-hairline bg-surface font-medium text-ink'
+                      : 'border-transparent font-normal text-ink-muted hover:bg-canvas/70 hover:text-ink'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="bg-brand-gradient absolute inset-y-0 left-0 w-[3px]"
+                      />
+                    )}
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors ${
+                        isActive ? 'text-brand' : 'text-ink-subtle group-hover:text-ink-muted'
+                      }`}
                       aria-hidden="true"
-                      className="bg-brand-gradient absolute inset-y-0 left-0 w-[3px]"
                     />
-                  )}
-                  <Icon
-                    className={`h-4 w-4 shrink-0 transition-colors ${
-                      isActive ? 'text-brand' : 'text-ink-subtle group-hover:text-ink-muted'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+                    <span className="truncate">{label}</span>
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
         </nav>
 
         {user && (
           <div className="border-t border-hairline px-5 py-3">
             <p className="text-[11px] font-medium text-ink-subtle">Espacio de trabajo</p>
-            <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-ink">
+            <p
+              className="mt-0.5 truncate font-mono text-xs tabular-nums text-ink"
+              title={user.tenantId}
+            >
               {user.tenantId}
             </p>
           </div>
@@ -156,35 +216,61 @@ export function AppLayout() {
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-hairline bg-surface px-4 lg:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
+              ref={menuTriggerRef}
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir navegación"
-              className="rounded-md p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink lg:hidden"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="sidebar-navigation"
+              className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35 lg:hidden"
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <nav aria-label="Ubicación actual" className="flex min-w-0 items-center gap-1.5 text-sm">
-              <span className="hidden text-ink-subtle sm:inline">AuditFlow</span>
-              <ChevronRight
-                className="hidden h-3.5 w-3.5 shrink-0 text-ink-subtle sm:inline"
-                aria-hidden="true"
-              />
-              <span className="truncate font-semibold tracking-tight text-ink">
-                {currentSection}
-              </span>
+              <span className="hidden shrink-0 text-ink-subtle sm:inline">AuditFlow</span>
+              {breadcrumbs.map((crumb, index) => {
+                const isLast = index === breadcrumbs.length - 1;
+                return (
+                  <Fragment key={`${crumb.label}-${index}`}>
+                    <ChevronRight
+                      className={`h-3.5 w-3.5 shrink-0 text-ink-subtle ${
+                        index === 0 ? 'hidden sm:inline' : 'inline'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {crumb.to && !isLast ? (
+                      <Link
+                        to={crumb.to}
+                        className="truncate rounded text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span
+                        aria-current="page"
+                        className="truncate font-semibold tracking-tight text-ink"
+                      >
+                        {crumb.label}
+                      </span>
+                    )}
+                  </Fragment>
+                );
+              })}
             </nav>
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
             {user && (
-              <div className="flex items-center gap-2.5">
-                <span className="hidden font-mono text-xs text-ink-muted sm:inline">
+              <div className="flex items-center gap-3">
+                <span
+                  className="hidden max-w-52 truncate font-mono text-xs text-ink-muted sm:inline"
+                  title={user.email}
+                >
                   {user.email}
                 </span>
-                <span
-                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${ROLE_BADGE_CLASSES[user.role]}`}
-                >
+                <span className="hidden h-3.5 w-px bg-hairline sm:inline-block" aria-hidden="true" />
+                <span className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   {ROLE_LABELS[user.role]}
                 </span>
               </div>
@@ -219,7 +305,7 @@ export function AppLayout() {
                   type="button"
                   onClick={clearForbiddenNotice}
                   aria-label="Descartar aviso"
-                  className="rounded-md p-1 text-status-warn-fg transition-colors hover:bg-status-warn-border/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30"
+                  className="rounded p-1 text-status-warn-fg transition-colors hover:bg-status-warn-border/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

@@ -1,50 +1,15 @@
+import { formatAuditAction, formatEntityType } from '@/shared/domain/domainLabels';
 import type { AuditBadgeTone, AuditEntityTypeOption } from './audit.types';
 
 export const DEFAULT_AUDIT_PAGE_SIZE = 20;
 
-export const EMPTY_AUDIT_PAYLOAD_LABEL = 'Sin detalle técnico registrado.';
+export const EMPTY_AUDIT_PAYLOAD_LABEL = 'Sin datos de respaldo registrados.';
 
-export const AUDIT_ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
-  INGESTION_BATCH: 'Lote de ingesta',
-  UPLOAD_BATCH: 'Lote de carga',
-  RECONCILIATION_RESULT: 'Resultado de conciliación',
-  RECONCILIATION_CASE: 'Caso de conciliación',
-  ANOMALY: 'Anomalía',
-  BANK_TRANSACTION: 'Movimiento bancario',
-  ERP_TRANSACTION: 'Asiento ERP',
-  TRANSACTION: 'Transacción',
-  USER: 'Usuario',
-  AUDIT_LOG: 'Registro de auditoría',
-};
-
-export const AUDIT_ENTITY_TYPE_OPTIONS: readonly AuditEntityTypeOption[] = Object.entries(
-  AUDIT_ENTITY_TYPE_LABELS,
-).map(([value, label]) => ({ value, label }));
-
-export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
-  CREATED: 'Creación',
-  UPDATED: 'Actualización',
-  SOFT_DELETED: 'Baja lógica',
-  STATE_TRANSITION: 'Cambio de estado',
-  STATUS_CHANGE: 'Cambio de estado',
-  STATUS_UPDATED: 'Cambio de estado',
-  BATCH_UPLOADED: 'Lote cargado',
-  BATCH_CREATED: 'Lote creado',
-  BATCH_PROCESSED: 'Lote procesado',
-  BATCH_FAILED: 'Lote fallido',
-  RECONCILIATION_STARTED: 'Conciliación iniciada',
-  RECONCILIATION_COMPLETED: 'Conciliación completada',
-  RECONCILIATION_UPDATED: 'Conciliación actualizada',
-  ANOMALY_DETECTED: 'Anomalía detectada',
-  ANOMALY_REVIEWED: 'Anomalía en revisión',
-  ANOMALY_RECONCILED: 'Anomalía conciliada',
-  ANOMALY_OBSERVED: 'Anomalía observada',
-  ANOMALY_CLOSED: 'Anomalía cerrada',
-  EXPORTED: 'Exportación',
-  LOGIN_SUCCESS: 'Inicio de sesión',
-  LOGIN_FAILED: 'Acceso fallido',
-  ROLE_CHANGED: 'Cambio de rol',
-};
+export const AUDIT_ENTITY_TYPE_OPTIONS: readonly AuditEntityTypeOption[] = [
+  { value: 'RECONCILIATION_ANOMALY', label: formatEntityType('RECONCILIATION_ANOMALY') },
+  { value: 'INGESTION_BATCH', label: formatEntityType('INGESTION_BATCH') },
+  { value: 'USER', label: formatEntityType('USER') },
+];
 
 const AUDIT_STATE_LABELS: Readonly<Record<string, string>> = {
   DETECTED: 'Detectada',
@@ -55,8 +20,8 @@ const AUDIT_STATE_LABELS: Readonly<Record<string, string>> = {
   PENDING: 'Pendiente',
   PROCESSING: 'Procesando',
   PROCESSED: 'Procesado',
-  COMPLETED: 'Completado',
-  FAILED: 'Fallido',
+  COMPLETED: 'Procesado',
+  FAILED: 'Con errores',
   REJECTED: 'Rechazado',
   MATCHED: 'Conciliado',
   UNMATCHED: 'Sin conciliar',
@@ -83,7 +48,7 @@ const BUENOS_AIRES_DATETIME_FORMATTER = new Intl.DateTimeFormat('es-AR', {
 function humanizeCode(code: string): string {
   const normalized = code.trim();
   if (!normalized) {
-    return '—';
+    return '-';
   }
   return normalized
     .replace(/[_-]+/g, ' ')
@@ -92,22 +57,20 @@ function humanizeCode(code: string): string {
 }
 
 export function getAuditEntityTypeLabel(entityType: string): string {
-  const key = entityType.trim().toUpperCase();
-  return AUDIT_ENTITY_TYPE_LABELS[key] ?? humanizeCode(entityType);
+  return formatEntityType(entityType);
 }
 
 export function getAuditActionLabel(action: string): string {
-  const key = action.trim().toUpperCase();
-  return AUDIT_ACTION_LABELS[key] ?? humanizeCode(action);
+  return formatAuditAction(action);
 }
 
 export function getAuditActionTone(action: string): AuditBadgeTone {
-  const key = action.trim().toUpperCase();
-  if (key.includes('FAIL') || key.includes('DELETE') || key.includes('REJECT')) {
+  const key = action.trim().replace(/[\s-]+/g, '_').toUpperCase();
+  if (key.includes('FAIL') || key.includes('DELETE') || key.includes('REJECT') || key.includes('DETECT')) {
     return 'danger';
   }
-  if (key.includes('OBSERV') || key.includes('DETECT') || key.includes('WARN')) {
-    return 'warning';
+  if (key.includes('OBSERV') || key.includes('WARN')) {
+    return 'neutral';
   }
   if (key.includes('RECONCIL') || key.includes('COMPLET') || key.includes('PROCESS')) {
     return 'success';
@@ -122,12 +85,12 @@ export function getAuditActionTone(action: string): AuditBadgeTone {
 }
 
 export function getAuditStateLabel(state: string): string {
-  const key = state.trim().toUpperCase();
+  const key = state.trim().replace(/[\s-]+/g, '_').toUpperCase();
   return AUDIT_STATE_LABELS[key] ?? humanizeCode(state);
 }
 
 export function getAuditStateTone(state: string): AuditBadgeTone {
-  const key = state.trim().toUpperCase();
+  const key = state.trim().replace(/[\s-]+/g, '_').toUpperCase();
   switch (key) {
     case 'RECONCILED':
     case 'PROCESSED':
@@ -136,15 +99,15 @@ export function getAuditStateTone(state: string): AuditBadgeTone {
       return 'success';
     case 'IN_REVIEW':
     case 'PROCESSING':
-    case 'PENDING':
       return 'info';
     case 'DETECTED':
-    case 'OBSERVED':
-    case 'UNMATCHED':
-      return 'warning';
     case 'FAILED':
     case 'REJECTED':
       return 'danger';
+    case 'PENDING':
+    case 'OBSERVED':
+    case 'UNMATCHED':
+      return 'neutral';
     case 'CLOSED':
       return 'closed';
     default:
@@ -226,7 +189,7 @@ export function validateEntityIdInput(raw: string): string | null {
     return null;
   }
   if (!/^\d+$/.test(trimmed) || parseEntityIdFilter(trimmed) === undefined) {
-    return 'Ingresá un identificador numérico entero positivo.';
+    return 'Ingresá un número de registro válido (solo dígitos).';
   }
   return null;
 }

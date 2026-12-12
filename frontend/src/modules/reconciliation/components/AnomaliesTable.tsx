@@ -52,7 +52,7 @@ export interface AnomaliesTableProps {
   page: number;
   size: number;
   totalPages: number;
-  selectedAnomalyId: number | null;
+  selectedAnomalyId?: number | null;
   hasActiveFilters?: boolean;
   isLoading: boolean;
   isFetching: boolean;
@@ -90,7 +90,7 @@ export function AnomaliesTable({
   page,
   size,
   totalPages,
-  selectedAnomalyId,
+  selectedAnomalyId = null,
   hasActiveFilters = false,
   isLoading,
   isFetching,

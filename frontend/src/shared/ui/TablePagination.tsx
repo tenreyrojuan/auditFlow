@@ -36,15 +36,19 @@ export function TablePagination({
 
   return (
     <div
-      className="flex flex-col gap-3 border-t border-hairline bg-surface-subtle/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 border-t border-hairline bg-surface-subtle/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
       aria-label="Paginación de resultados"
     >
-      <p className="text-xs text-ink-muted">
+      <p className="whitespace-nowrap text-xs text-ink-muted">
         {totalElements > 0 ? (
           <>
             Mostrando{' '}
             <span className="font-mono font-medium tabular-nums text-ink">
-              {NUMBER_FORMATTER.format(rangeStart)}–{NUMBER_FORMATTER.format(rangeEnd)}
+              {NUMBER_FORMATTER.format(rangeStart)}
+            </span>{' '}
+            a{' '}
+            <span className="font-mono font-medium tabular-nums text-ink">
+              {NUMBER_FORMATTER.format(rangeEnd)}
             </span>{' '}
             de{' '}
             <span className="font-mono font-medium tabular-nums text-ink">
@@ -60,7 +64,7 @@ export function TablePagination({
       </p>
 
       <div className="flex items-center justify-between gap-3 sm:justify-end">
-        <span className="text-xs text-ink-muted">
+        <span className="whitespace-nowrap text-xs text-ink-muted">
           Página{' '}
           <span className="font-mono font-medium tabular-nums text-ink">
             {NUMBER_FORMATTER.format(currentPageDisplay)}

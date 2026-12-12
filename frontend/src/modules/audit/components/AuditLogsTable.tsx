@@ -43,7 +43,7 @@ import { StatusBadge } from '@/shared/ui/StatusBadge';
 export interface AuditLogsTableProps {
   entries: AuditLogEntry[];
   totalPages: number;
-  selectedEventId: number | null;
+  selectedEventId?: number | null;
   hasActiveFilters: boolean;
   isLoading: boolean;
   isFetching: boolean;
@@ -75,7 +75,7 @@ function getActorSortableLabel(entry: AuditLogEntry): string {
 export function AuditLogsTable({
   entries,
   totalPages,
-  selectedEventId,
+  selectedEventId = null,
   hasActiveFilters,
   isLoading,
   isFetching,
@@ -98,10 +98,7 @@ export function AuditLogsTable({
         sortingFn: (rowA, rowB) =>
           compareIsoTimestamps(rowA.original.occurredAt, rowB.original.occurredAt),
         cell: ({ row }) => (
-          <span
-            title={`UTC: ${row.original.occurredAt}`}
-            className="block whitespace-nowrap text-left font-mono text-sm tabular-nums text-ink"
-          >
+          <span className="block whitespace-nowrap text-left font-mono text-sm tabular-nums text-ink">
             {formatAuditTimestamp(row.original.occurredAt)}
           </span>
         ),

@@ -13,6 +13,8 @@ export interface AuditLogEntry {
   newState: string | null;
   actorUserId: number | null;
   actorRole: string | null;
+  actorEmail?: string | null;
+  actorName?: string | null;
   reason: string | null;
   metadataJson: string | null;
   occurredAt: string;

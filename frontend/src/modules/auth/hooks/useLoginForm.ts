@@ -21,10 +21,10 @@ export interface UseLoginFormResult {
 }
 
 export function useLoginForm(): UseLoginFormResult {
-  const { isAuthenticated, isLoading, login } = useAuth();
+  const { user, isAuthenticated, isLoading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = resolvePostLoginRedirect(location.state);
+  const redirectTo = resolvePostLoginRedirect(location.state, user?.role);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -55,8 +55,9 @@ export function useLoginForm(): UseLoginFormResult {
       setIsSubmitting(true);
 
       try {
-        await login({ email: trimmedEmail, password });
-        navigate(redirectTo, { replace: true });
+        const authenticatedUser = await login({ email: trimmedEmail, password });
+        const targetPath = resolvePostLoginRedirect(location.state, authenticatedUser.role);
+        navigate(targetPath, { replace: true });
       } catch (error) {
         const apiError = isApiError(error) ? error : parseProblemDetail(error);
         if (apiError.status === 401) {
@@ -71,7 +72,7 @@ export function useLoginForm(): UseLoginFormResult {
         setIsSubmitting(false);
       }
     },
-    [email, password, login, navigate, redirectTo],
+    [email, password, login, navigate, location.state],
   );
 
   return {

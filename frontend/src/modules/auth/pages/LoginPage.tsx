@@ -11,7 +11,10 @@ export function LoginPage() {
   if (form.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-        <div className="flex items-center gap-3 rounded-md border border-hairline bg-surface px-5 py-3.5 text-sm text-ink-muted">
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-md border border-hairline bg-surface px-5 py-3.5 text-sm text-ink-muted"
+        >
           <Loader2 className="h-4 w-4 animate-spin text-brand" aria-hidden="true" />
           <span>Verificando sesión activa...</span>
         </div>

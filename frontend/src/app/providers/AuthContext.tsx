@@ -39,13 +39,14 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 interface AuthProviderProps {
   children: ReactNode;
+  onLogout?: () => void;
 }
 
 /**
  * Context API is strictly restricted to session/role state and static UI preferences.
  * Never store backend financial datasets in Context — use TanStack Query instead.
  */
-export function AuthProvider({ children }: AuthProviderProps) {
+export function AuthProvider({ children, onLogout }: AuthProviderProps) {
   const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -116,8 +117,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const logout = useCallback(() => {
+    onLogout?.();
     clearSessionState();
-  }, [clearSessionState]);
+  }, [clearSessionState, onLogout]);
 
   const clearForbiddenNotice = useCallback(() => {
     setForbiddenNotice(null);
