@@ -1,6 +1,7 @@
 import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { formatRowCount } from '@/modules/uploads/domain/uploads.rules';
 import type { IngestionBatch, UploadErrorInfo } from '@/modules/uploads/domain/uploads.types';
+import { humanizeBackendText } from '@/shared/domain/domainLabels';
 
 export interface UploadFeedbackBannerProps {
   validationError: string | null;
@@ -17,7 +18,7 @@ export function UploadFeedbackBanner({
     return (
       <div
         role="alert"
-        className="flex items-start gap-2.5 rounded-md border border-status-danger-border bg-status-danger-bg px-3.5 py-2.5 text-xs text-status-danger-fg"
+        className="flex items-start gap-2.5 rounded border border-status-danger-border bg-status-danger-bg px-3 py-2.5 text-sm text-status-danger-fg"
       >
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{validationError}</span>
@@ -30,7 +31,7 @@ export function UploadFeedbackBanner({
     return (
       <div
         role="alert"
-        className={`flex items-start gap-2.5 rounded-md border px-3.5 py-3 text-xs ${
+        className={`flex items-start gap-2.5 rounded border px-3 py-2.5 text-sm ${
           isDuplicate
             ? 'border-status-warn-border bg-status-warn-bg text-status-warn-fg'
             : 'border-status-danger-border bg-status-danger-bg text-status-danger-fg'
@@ -41,9 +42,9 @@ export function UploadFeedbackBanner({
         ) : (
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         )}
-        <div className="space-y-0.5">
+        <div className="min-w-0 space-y-0.5 break-words">
           <p className="font-semibold">{uploadError.title}</p>
-          <p>{uploadError.detail}</p>
+          <p>{humanizeBackendText(uploadError.detail)}</p>
         </div>
       </div>
     );
@@ -53,10 +54,10 @@ export function UploadFeedbackBanner({
     return (
       <div
         role="status"
-        className="flex items-start gap-2.5 rounded-md border border-status-ok-border bg-status-ok-bg px-3.5 py-3 text-xs text-status-ok-fg"
+        className="flex items-start gap-2.5 rounded border border-status-ok-border bg-status-ok-bg px-3 py-2.5 text-sm text-status-ok-fg"
       >
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <div className="space-y-0.5">
+        <div className="min-w-0 space-y-0.5 break-words">
           <p className="font-semibold">
             Lote <span className="font-mono tabular-nums">#{uploadedBatch.id}</span> importado
           </p>

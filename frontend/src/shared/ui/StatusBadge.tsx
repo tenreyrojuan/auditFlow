@@ -7,13 +7,13 @@ export interface StatusBadgeProps {
   className?: string;
 }
 
-const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'border-status-closed-border bg-status-closed-bg text-status-closed-fg',
-  closed: 'border-status-closed-border bg-status-closed-bg text-status-closed-fg',
-  info: 'border-brand/20 bg-brand-soft text-brand',
-  warning: 'border-status-warn-border bg-status-warn-bg text-status-warn-fg',
-  success: 'border-status-ok-border bg-status-ok-bg text-status-ok-fg',
-  danger: 'border-status-danger-border bg-status-danger-bg text-status-danger-fg',
+const TONE_TEXT_CLASSES: Record<BadgeTone, string> = {
+  danger: 'font-semibold text-status-danger-fg',
+  success: 'font-medium text-status-ok-fg',
+  info: 'font-medium text-brand-accent',
+  warning: 'font-normal text-ink-muted',
+  neutral: 'font-normal text-ink-muted',
+  closed: 'font-normal text-ink-muted',
 };
 
 export function StatusBadge({
@@ -22,11 +22,11 @@ export function StatusBadge({
   mono = false,
   className = '',
 }: StatusBadgeProps) {
+  const monoClass = mono ? 'font-mono tabular-nums' : '';
+
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium leading-4 ${
-        mono ? 'font-mono tabular-nums' : ''
-      } ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap text-sm leading-5 ${TONE_TEXT_CLASSES[tone]} ${monoClass} ${className}`}
     >
       {label}
     </span>

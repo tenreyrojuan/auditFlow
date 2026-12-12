@@ -37,13 +37,24 @@ export function AuditPayloadBlock({ eventId, rawPayload }: AuditPayloadBlockProp
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Detalle técnico (JSON)
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          Datos de respaldo del evento
         </h3>
-        <Button variant="ghost" size="sm" onClick={() => void handleCopy()} disabled={!canCopy}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void handleCopy()}
+          disabled={!canCopy}
+          aria-live="polite"
+          className={
+            copied
+              ? 'border-status-ok-border bg-status-ok-bg text-status-ok-fg hover:bg-status-ok-bg hover:text-status-ok-fg'
+              : ''
+          }
+        >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-status-ok-fg" aria-hidden="true" />
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Copiado</span>
             </>
           ) : (

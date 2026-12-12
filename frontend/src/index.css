@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   /* Surfaces — Tinta & Papel Contable */
-  --color-canvas: oklch(0.982 0.004 85);
-  --color-sidebar: oklch(0.958 0.006 85);
+  --color-canvas: oklch(0.968 0.007 85);
+  --color-sidebar: oklch(0.945 0.009 85);
   --color-surface: oklch(1 0 0);
-  --color-surface-subtle: oklch(0.97 0.005 85);
+  --color-surface-subtle: oklch(0.962 0.006 85);
 
   /* Borders & Ink */
-  --color-hairline: oklch(0.895 0.008 85);
-  --color-hairline-strong: oklch(0.81 0.01 85);
-  --color-ink: oklch(0.205 0.015 252);
-  --color-ink-muted: oklch(0.47 0.014 252);
-  --color-ink-subtle: oklch(0.60 0.01 252);
+  --color-hairline: oklch(0.875 0.009 85);
+  --color-hairline-strong: oklch(0.785 0.011 85);
+  --color-ink: oklch(0.195 0.016 252);
+  --color-ink-muted: oklch(0.44 0.014 252);
+  --color-ink-subtle: oklch(0.50 0.012 252);
 
   /* Brand — Hue Shift -35deg in OKLCH */
   --color-brand: oklch(0.32 0.085 252);
@@ -27,15 +27,18 @@
   --color-status-ok-bg: oklch(0.945 0.024 158);
   --color-status-ok-fg: oklch(0.35 0.085 158);
   --color-status-ok-border: oklch(0.84 0.045 158);
+  --color-status-ok-dot: oklch(0.50 0.12 158);
 
   --color-status-warn-bg: oklch(0.952 0.032 82);
   --color-status-warn-fg: oklch(0.40 0.095 72);
   --color-status-warn-border: oklch(0.85 0.055 78);
+  --color-status-warn-dot: oklch(0.62 0.14 75);
 
   --color-status-danger-bg: oklch(0.95 0.024 25);
   --color-status-danger-fg: oklch(0.41 0.125 25);
   --color-status-danger-hover: oklch(0.35 0.12 25);
   --color-status-danger-border: oklch(0.85 0.055 25);
+  --color-status-danger-dot: oklch(0.52 0.17 25);
 
   --color-status-closed-bg: oklch(0.935 0.006 252);
   --color-status-closed-fg: oklch(0.38 0.012 252);
@@ -45,6 +48,7 @@
 @layer base {
   html {
     color-scheme: light;
+    font-size: clamp(14.5px, 0.85rem + 0.2vw, 17px);
   }
 
   body {
@@ -52,6 +56,36 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     caret-color: var(--color-brand);
+  }
+
+  ::selection {
+    background-color: var(--color-brand-soft);
+    color: var(--color-ink);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
