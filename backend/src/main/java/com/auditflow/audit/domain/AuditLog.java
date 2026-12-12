@@ -7,14 +7,17 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * Strictly append-only immutable audit trail entity.
  * No setters, no soft delete, no physical delete.
  */
 @Entity
+@Immutable
 @Table(name = "audit_logs")
 public class AuditLog {
 
@@ -71,14 +74,14 @@ public class AuditLog {
             String reason,
             String metadataJson
     ) {
-        this.tenantId = tenantId;
-        this.entityType = entityType;
-        this.entityId = entityId;
-        this.action = action;
+        this.tenantId = Objects.requireNonNull(tenantId, "tenantId must not be null");
+        this.entityType = Objects.requireNonNull(entityType, "entityType must not be null");
+        this.entityId = Objects.requireNonNull(entityId, "entityId must not be null");
+        this.action = Objects.requireNonNull(action, "action must not be null");
         this.previousState = previousState;
         this.newState = newState;
-        this.actorUserId = actorUserId;
-        this.actorRole = actorRole;
+        this.actorUserId = Objects.requireNonNull(actorUserId, "actorUserId must not be null");
+        this.actorRole = Objects.requireNonNull(actorRole, "actorRole must not be null");
         this.reason = reason;
         this.metadataJson = metadataJson;
     }
