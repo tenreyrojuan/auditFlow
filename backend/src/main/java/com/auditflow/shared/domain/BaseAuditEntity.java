@@ -9,7 +9,6 @@ import java.time.Instant;
 
 /**
  * Base JPA superclass providing UTC audit timestamps and soft-delete support.
- * Plain Java only (no Lombok).
  */
 @MappedSuperclass
 public abstract class BaseAuditEntity {
