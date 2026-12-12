@@ -1,9 +1,7 @@
 import {
-  type ColumnFiltersState,
   createColumnHelper,
   flexRender,
   getCoreRowModel,
-  getFilteredRowModel,
   getSortedRowModel,
   type SortingState,
   useReactTable,
@@ -15,7 +13,6 @@ import {
   RefreshCw,
   RotateCcw,
   Scale,
-  X,
 } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useState } from 'react';
 import {
@@ -53,6 +50,8 @@ export interface AnomaliesTableProps {
   size: number;
   totalPages: number;
   selectedAnomalyId?: number | null;
+  searchQuery?: string;
+  minAmount?: string;
   hasActiveFilters?: boolean;
   isLoading: boolean;
   isFetching: boolean;
@@ -66,8 +65,6 @@ export interface AnomaliesTableProps {
 
 const columnHelper = createColumnHelper<ReconciliationAnomaly>();
 const RIGHT_ALIGNED_COLUMNS: ReadonlySet<string> = new Set(['amount', 'createdAt', 'chevron']);
-const FILTER_INPUT_CLASSES =
-  'w-full rounded border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-accent/35';
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4] as const;
 const SKELETON_COLS = [
@@ -81,8 +78,21 @@ const SKELETON_COLS = [
   { key: 'chevron', width: 'w-4', right: true },
 ] as const;
 
-function getStringFilter(value: unknown): string {
-  return typeof value === 'string' ? value : '';
+function matchesAnomalySearch(anomaly: ReconciliationAnomaly, rawQuery: string): boolean {
+  const query = rawQuery.trim();
+  if (!query) {
+    return true;
+  }
+
+  const rawCuit = anomaly.cuit ?? '';
+  const queryDigits = query.replace(/\D/g, '');
+  const cuitDigits = rawCuit.replace(/\D/g, '');
+  if (queryDigits.length > 0 && cuitDigits.includes(queryDigits)) {
+    return true;
+  }
+
+  const searchable = `${formatRuleCode(anomaly.ruleCode)} ${humanizeBackendText(anomaly.description)} ${rawCuit} ${formatCuit(rawCuit)}`;
+  return matchesSearchText(searchable, query);
 }
 
 export function AnomaliesTable({
@@ -91,6 +101,8 @@ export function AnomaliesTable({
   size,
   totalPages,
   selectedAnomalyId = null,
+  searchQuery = '',
+  minAmount = '',
   hasActiveFilters = false,
   isLoading,
   isFetching,
@@ -102,7 +114,16 @@ export function AnomaliesTable({
   onRunReconciliation,
 }: AnomaliesTableProps) {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+
+  const filteredAnomalies = useMemo(
+    () =>
+      anomalies.filter(
+        (anomaly) =>
+          matchesAnomalySearch(anomaly, searchQuery) &&
+          matchesMinimumAmount(getAnomalyPrimaryAmount(anomaly), minAmount),
+      ),
+    [anomalies, searchQuery, minAmount],
+  );
 
   const columns = useMemo(
     () => [
@@ -121,14 +142,6 @@ export function AnomaliesTable({
             formatRuleCode(rowA.original.ruleCode),
             formatRuleCode(rowB.original.ruleCode),
           ),
-        filterFn: (row, _columnId, filterValue: unknown) => {
-          const query = getStringFilter(filterValue);
-          if (!query.trim()) {
-            return true;
-          }
-          const combined = `${formatRuleCode(row.original.ruleCode)} ${humanizeBackendText(row.original.description)}`;
-          return matchesSearchText(combined, query);
-        },
         cell: (info) => {
           const readableTitle = formatRuleCode(info.getValue());
           const readableDescription = humanizeBackendText(info.row.original.description);
@@ -178,20 +191,6 @@ export function AnomaliesTable({
         header: ({ column }) => <SortableColumnHeader column={column} label="CUIT" />,
         sortingFn: (rowA, rowB) =>
           compareLocaleText(rowA.original.cuit ?? '', rowB.original.cuit ?? ''),
-        filterFn: (row, _columnId, filterValue: unknown) => {
-          const query = getStringFilter(filterValue).trim();
-          if (!query) {
-            return true;
-          }
-          const rawCuit = row.original.cuit ?? '';
-          const formattedCuit = formatCuit(rawCuit);
-          const queryDigits = query.replace(/\D/g, '');
-          const cuitDigits = rawCuit.replace(/\D/g, '');
-          if (queryDigits.length > 0 && cuitDigits.includes(queryDigits)) {
-            return true;
-          }
-          return matchesSearchText(`${rawCuit} ${formattedCuit}`, query);
-        },
         cell: (info) => (
           <span className="whitespace-nowrap font-mono text-sm tabular-nums text-ink">
             {formatCuit(info.getValue())}
@@ -208,8 +207,6 @@ export function AnomaliesTable({
             getAnomalyPrimaryAmount(rowA.original),
             getAnomalyPrimaryAmount(rowB.original),
           ),
-        filterFn: (row, _columnId, filterValue: unknown) =>
-          matchesMinimumAmount(getAnomalyPrimaryAmount(row.original), getStringFilter(filterValue)),
         cell: (info) => (
           <span className="block whitespace-nowrap text-right font-mono text-sm font-medium tabular-nums text-ink">
             {formatCurrencyArs(info.getValue())}
@@ -254,30 +251,20 @@ export function AnomaliesTable({
   );
 
   const table = useReactTable({
-    data: anomalies,
+    data: filteredAnomalies,
     columns,
     pageCount: Math.max(totalPages, 1),
     state: {
       pagination: { pageIndex: page, pageSize: size },
       sorting,
-      columnFilters,
     },
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     manualPagination: true,
     getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const hasLocalFilters = columnFilters.some(
-    (entry) => typeof entry.value === 'string' && entry.value.trim().length > 0,
-  );
   const visibleRows = table.getRowModel().rows;
-
-  const handleResetLocalFilters = () => {
-    setColumnFilters([]);
-  };
 
   const handleRowKeyDown = (
     event: KeyboardEvent<HTMLTableRowElement>,
@@ -390,16 +377,12 @@ export function AnomaliesTable({
     );
   }
 
-  const ruleColumn = table.getColumn('ruleCode');
-  const cuitColumn = table.getColumn('cuit');
-  const amountColumn = table.getColumn('amount');
-
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full border-collapse text-left">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="border-b border-hairline bg-surface-subtle">
+            <tr key={headerGroup.id} className="border-b border-hairline-strong bg-surface-subtle">
               {headerGroup.headers.map((header, index) => {
                 const isRight = RIGHT_ALIGNED_COLUMNS.has(header.column.id);
                 return (
@@ -421,62 +404,6 @@ export function AnomaliesTable({
               })}
             </tr>
           ))}
-          <tr className="border-b border-hairline-strong bg-surface-subtle/50">
-            <td className="border-l-2 border-l-transparent px-4 py-1.5" />
-            <td className="px-4 py-1.5">
-              <input
-                type="search"
-                value={getStringFilter(ruleColumn?.getFilterValue())}
-                onChange={(event) =>
-                  ruleColumn?.setFilterValue(event.target.value || undefined)
-                }
-                placeholder="Tipo o descripción..."
-                aria-label="Filtrar por tipo o descripción"
-                className={`${FILTER_INPUT_CLASSES} min-w-[150px]`}
-              />
-            </td>
-            <td className="px-4 py-1.5" />
-            <td className="px-4 py-1.5" />
-            <td className="px-4 py-1.5">
-              <input
-                type="search"
-                value={getStringFilter(cuitColumn?.getFilterValue())}
-                onChange={(event) =>
-                  cuitColumn?.setFilterValue(event.target.value || undefined)
-                }
-                placeholder="Filtrar CUIT..."
-                aria-label="Filtrar por CUIT"
-                className={`${FILTER_INPUT_CLASSES} min-w-[116px] font-mono tabular-nums placeholder:font-sans`}
-              />
-            </td>
-            <td className="px-4 py-1.5">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={getStringFilter(amountColumn?.getFilterValue())}
-                onChange={(event) =>
-                  amountColumn?.setFilterValue(event.target.value || undefined)
-                }
-                placeholder="Importe mín."
-                aria-label="Filtrar por importe mínimo"
-                className={`${FILTER_INPUT_CLASSES} min-w-[108px] text-right font-mono tabular-nums placeholder:font-sans`}
-              />
-            </td>
-            <td className="px-4 py-1.5" />
-            <td className="w-10 px-2 py-1.5 pr-3 text-right">
-              {hasLocalFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetLocalFilters}
-                  aria-label="Limpiar filtros de columna"
-                  title="Limpiar filtros de columna"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-hairline-strong bg-surface text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </td>
-          </tr>
         </thead>
         <tbody
           className={`divide-y divide-hairline transition-opacity duration-150 ${
@@ -490,16 +417,18 @@ export function AnomaliesTable({
                   <Scale className="h-6 w-6 text-ink-subtle" aria-hidden="true" />
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-ink">
-                      Sin coincidencias para los filtros de columna
+                      Sin coincidencias para los filtros aplicados
                     </p>
                     <p className="max-w-sm text-xs text-ink-muted">
                       Ningún desvío de esta página coincide con los criterios ingresados.
                     </p>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={handleResetLocalFilters}>
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Limpiar filtros de columna</span>
-                  </Button>
+                  {onResetFilters && (
+                    <Button variant="secondary" size="sm" onClick={onResetFilters}>
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Limpiar filtros</span>
+                    </Button>
+                  )}
                 </div>
               </td>
             </tr>

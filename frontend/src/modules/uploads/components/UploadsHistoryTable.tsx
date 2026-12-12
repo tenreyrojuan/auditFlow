@@ -7,7 +7,15 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import { AlertCircle, FileSpreadsheet, RefreshCw, RotateCcw, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ChevronDown,
+  FileSpreadsheet,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createUploadsHistoryColumns } from '@/modules/uploads/components/UploadsHistoryColumns';
 import {
@@ -32,8 +40,8 @@ export interface UploadsHistoryTableProps {
   footer?: ReactNode;
 }
 
-const FILTER_CONTROL_CLASSES =
-  'w-full rounded border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-accent/35';
+const SELECT_CONTROL_CLASSES =
+  'w-auto min-w-fit appearance-none rounded border border-hairline-strong bg-surface py-1.5 pl-2.5 pr-8 text-xs text-ink transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-accent/35';
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4] as const;
 const SKELETON_COLS = [
@@ -126,17 +134,79 @@ export function UploadsHistoryTable({
 
   return (
     <section className="min-w-0 overflow-hidden rounded-md border border-hairline bg-surface">
-      <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-2.5">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-sm font-semibold tracking-tight text-ink">Historial de cargas</h2>
+      <h2 className="sr-only">Historial de cargas</h2>
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-hairline bg-surface px-4 py-3">
+        <div className="relative w-64 max-w-full">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={getStringFilter(fileColumn?.getFilterValue())}
+            onChange={(event) => fileColumn?.setFilterValue(event.target.value || undefined)}
+            placeholder="Buscar por archivo..."
+            aria-label="Buscar por archivo"
+            className="w-full rounded border border-hairline-strong bg-surface py-1.5 pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-accent/35"
+          />
+        </div>
+
+        <div className="relative inline-flex items-center">
+          <select
+            value={getStringFilter(sourceColumn?.getFilterValue())}
+            onChange={(event) => sourceColumn?.setFilterValue(event.target.value || undefined)}
+            aria-label="Filtrar por origen"
+            className={SELECT_CONTROL_CLASSES}
+          >
+            <option value="">Todos los orígenes</option>
+            {SOURCE_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-subtle"
+            aria-hidden="true"
+          />
+        </div>
+
+        <div className="relative inline-flex items-center">
+          <select
+            value={getStringFilter(statusColumn?.getFilterValue())}
+            onChange={(event) => statusColumn?.setFilterValue(event.target.value || undefined)}
+            aria-label="Filtrar por estado"
+            className={SELECT_CONTROL_CLASSES}
+          >
+            <option value="">Todos los estados</option>
+            {INGESTION_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-subtle"
+            aria-hidden="true"
+          />
+        </div>
+
+        {hasLocalFilters && (
+          <Button variant="ghost" size="sm" onClick={handleResetLocalFilters}>
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Limpiar</span>
+          </Button>
+        )}
+
+        <div className="ml-auto flex items-center gap-2">
           {isFetching && !isLoading && (
             <span className="text-xs text-ink-subtle">Actualizando...</span>
           )}
+          <Button variant="ghost" size="sm" onClick={onRetry} disabled={isFetching}>
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Actualizar</span>
+          </Button>
         </div>
-        <Button variant="ghost" size="sm" onClick={onRetry} disabled={isFetching}>
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
-          <span>Actualizar</span>
-        </Button>
       </div>
 
       {isError ? (
@@ -166,11 +236,7 @@ export function UploadsHistoryTable({
                 {table.getHeaderGroups().map((group) => (
                   <tr
                     key={group.id}
-                    className={`bg-surface-subtle ${
-                      !isLoading && batches.length > 0
-                        ? 'border-b border-hairline'
-                        : 'border-b border-hairline-strong'
-                    }`}
+                    className="border-b border-hairline-strong bg-surface-subtle"
                   >
                     {group.headers.map((header) => {
                       const isRight = RIGHT_ALIGNED_COLUMNS.has(header.column.id);
@@ -191,73 +257,6 @@ export function UploadsHistoryTable({
                     })}
                   </tr>
                 ))}
-                {!isLoading && batches.length > 0 && (
-                  <tr className="border-b border-hairline-strong bg-surface-subtle/50">
-                    <td className="px-3 py-1.5 pl-4" />
-                    <td className="px-3 py-1.5">
-                      <input
-                        type="search"
-                        value={getStringFilter(fileColumn?.getFilterValue())}
-                        onChange={(event) =>
-                          fileColumn?.setFilterValue(event.target.value || undefined)
-                        }
-                        placeholder="Filtrar archivo..."
-                        aria-label="Filtrar por nombre de archivo"
-                        className={`${FILTER_CONTROL_CLASSES} min-w-[140px] max-w-[240px]`}
-                      />
-                    </td>
-                    <td className="px-3 py-1.5">
-                      <select
-                        value={getStringFilter(sourceColumn?.getFilterValue())}
-                        onChange={(event) =>
-                          sourceColumn?.setFilterValue(event.target.value || undefined)
-                        }
-                        aria-label="Filtrar por origen"
-                        className={`${FILTER_CONTROL_CLASSES} max-w-[180px]`}
-                      >
-                        <option value="">Todos los orígenes</option>
-                        {SOURCE_TYPE_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-3 py-1.5">
-                      <select
-                        value={getStringFilter(statusColumn?.getFilterValue())}
-                        onChange={(event) =>
-                          statusColumn?.setFilterValue(event.target.value || undefined)
-                        }
-                        aria-label="Filtrar por estado"
-                        className={`${FILTER_CONTROL_CLASSES} max-w-[136px]`}
-                      >
-                        <option value="">Todos los estados</option>
-                        {INGESTION_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-3 py-1.5" />
-                    <td className="px-3 py-1.5" />
-                    <td className="px-3 py-1.5 pr-4 text-right">
-                      {hasLocalFilters && (
-                        <button
-                          type="button"
-                          onClick={handleResetLocalFilters}
-                          aria-label="Limpiar filtros de columna"
-                          title="Limpiar filtros de columna"
-                          className="inline-flex items-center gap-1 rounded border border-hairline-strong bg-surface px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35"
-                        >
-                          <X className="h-3 w-3" aria-hidden="true" />
-                          <span>Limpiar</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )}
               </thead>
               <tbody
                 className={`divide-y divide-hairline transition-opacity duration-150 ${
@@ -302,7 +301,7 @@ export function UploadsHistoryTable({
                         <FileSpreadsheet className="h-5 w-5 text-ink-subtle" aria-hidden="true" />
                         <div className="space-y-1">
                           <p className="text-sm font-medium text-ink">
-                            Sin coincidencias para los filtros de columna
+                            Sin coincidencias para los filtros aplicados
                           </p>
                           <p className="max-w-sm text-xs text-ink-muted">
                             Ningún lote de esta página coincide con los criterios ingresados.
@@ -310,7 +309,7 @@ export function UploadsHistoryTable({
                         </div>
                         <Button variant="secondary" size="sm" onClick={handleResetLocalFilters}>
                           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Limpiar filtros de columna</span>
+                          <span>Limpiar filtros</span>
                         </Button>
                       </div>
                     </td>

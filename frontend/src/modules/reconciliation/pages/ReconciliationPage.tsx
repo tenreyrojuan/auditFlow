@@ -4,7 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthContext';
 import { AnomaliesTable } from '@/modules/reconciliation/components/AnomaliesTable';
 import { ReconciliationMetricsStrip } from '@/modules/reconciliation/components/ReconciliationMetricsStrip';
-import { ReconciliationToolbar } from '@/modules/reconciliation/components/ReconciliationToolbar';
+import {
+  ReconciliationFiltersBar,
+  ReconciliationToolbar,
+} from '@/modules/reconciliation/components/ReconciliationToolbar';
 import {
   computeReconciliationMetrics,
   formatCountAr,
@@ -28,6 +31,8 @@ export function ReconciliationPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [filters, setFilters] = useState<AnomalyFilters>({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [minAmount, setMinAmount] = useState('');
   const [page, setPage] = useState(0);
 
   const anomaliesQuery = useAnomalies({
@@ -65,6 +70,13 @@ export function ReconciliationPage() {
     setPage(0);
   };
 
+  const handleResetAllFilters = () => {
+    setFilters({});
+    setSearchQuery('');
+    setMinAmount('');
+    setPage(0);
+  };
+
   const handleSelectAnomaly = (anomaly: ReconciliationAnomaly) => {
     navigate(`/reconciliation/${anomaly.id}`, { state: { anomaly } });
   };
@@ -99,23 +111,35 @@ export function ReconciliationPage() {
         userRole={user?.role}
         filters={filters}
         onFiltersChange={handleFiltersChange}
-        onResetFilters={() => handleFiltersChange({})}
       />
 
       <section className="overflow-hidden rounded-md border border-hairline bg-surface">
+        <ReconciliationFiltersBar
+          filters={filters}
+          searchQuery={searchQuery}
+          minAmount={minAmount}
+          onFiltersChange={handleFiltersChange}
+          onSearchQueryChange={setSearchQuery}
+          onMinAmountChange={setMinAmount}
+          onResetFilters={handleResetAllFilters}
+        />
         <AnomaliesTable
           anomalies={anomaliesQuery.anomalies}
           page={page}
           size={DEFAULT_PAGE_SIZE}
           totalPages={anomaliesQuery.data?.totalPages ?? 1}
-          hasActiveFilters={Boolean(filters.status || filters.severity)}
+          searchQuery={searchQuery}
+          minAmount={minAmount}
+          hasActiveFilters={Boolean(
+            filters.status || filters.severity || searchQuery.trim() || minAmount.trim(),
+          )}
           isLoading={anomaliesQuery.isLoading}
           isFetching={anomaliesQuery.isFetching}
           isRunning={runMutation.isPending}
           error={anomaliesQuery.error}
           onRetry={() => void anomaliesQuery.refetch()}
           onSelectAnomaly={handleSelectAnomaly}
-          onResetFilters={() => handleFiltersChange({})}
+          onResetFilters={handleResetAllFilters}
           onRunReconciliation={() => runMutation.run(user?.tenantId)}
         />
         {anomaliesQuery.data && !anomaliesQuery.error && (

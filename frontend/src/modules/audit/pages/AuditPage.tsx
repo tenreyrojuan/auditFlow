@@ -17,6 +17,7 @@ export function AuditPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<AuditFilters>(INITIAL_FILTERS);
+  const [quickSearch, setQuickSearch] = useState('');
   const [page, setPage] = useState(0);
 
   const auditQuery = useAuditLogs({
@@ -29,6 +30,12 @@ export function AuditPage() {
 
   const updateFilters = (nextFilters: AuditFilters) => {
     setFilters(nextFilters);
+    setPage(0);
+  };
+
+  const handleResetAllFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setQuickSearch('');
     setPage(0);
   };
 
@@ -63,17 +70,19 @@ export function AuditPage() {
         }
       />
 
-      <AuditFiltersBar
-        filters={filters}
-        onApply={updateFilters}
-        onReset={() => updateFilters(INITIAL_FILTERS)}
-      />
-
       <section className="overflow-hidden rounded-md border border-hairline bg-surface">
+        <AuditFiltersBar
+          filters={filters}
+          quickSearch={quickSearch}
+          onQuickSearchChange={setQuickSearch}
+          onApply={updateFilters}
+          onReset={handleResetAllFilters}
+        />
         <AuditLogsTable
           entries={auditQuery.entries}
           totalPages={auditQuery.pageMeta.totalPages}
-          hasActiveFilters={Boolean(filters.entityType || filters.entityId)}
+          quickSearch={quickSearch}
+          hasActiveFilters={Boolean(filters.entityType || filters.entityId || quickSearch.trim())}
           isLoading={auditQuery.isLoading}
           isFetching={auditQuery.isFetching}
           isError={auditQuery.isError}
@@ -82,7 +91,7 @@ export function AuditPage() {
           errorDetail={auditQuery.errorDetail}
           onInspect={handleInspectEvent}
           onRetry={auditQuery.refetch}
-          onResetFilters={() => updateFilters(INITIAL_FILTERS)}
+          onResetFilters={handleResetAllFilters}
         />
         {!auditQuery.isError && !auditQuery.isLoading && (
           <TablePagination

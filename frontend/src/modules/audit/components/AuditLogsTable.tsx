@@ -1,14 +1,12 @@
 import {
   type ColumnDef,
-  type ColumnFiltersState,
   flexRender,
   getCoreRowModel,
-  getFilteredRowModel,
   getSortedRowModel,
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import { ChevronRight, FileSearch, RotateCcw, X } from 'lucide-react';
+import { ChevronRight, FileSearch, RotateCcw } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useState } from 'react';
 import { AuditStateTransition } from '@/modules/audit/components/AuditStateTransition';
 import {
@@ -44,6 +42,7 @@ export interface AuditLogsTableProps {
   entries: AuditLogEntry[];
   totalPages: number;
   selectedEventId?: number | null;
+  quickSearch?: string;
   hasActiveFilters: boolean;
   isLoading: boolean;
   isFetching: boolean;
@@ -57,12 +56,6 @@ export interface AuditLogsTableProps {
 }
 
 const RIGHT_ALIGNED_COLUMNS: ReadonlySet<string> = new Set(['inspect']);
-const FILTER_INPUT_CLASSES =
-  'w-full rounded border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-accent/35';
-
-function getStringFilter(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 function getActorSortableLabel(entry: AuditLogEntry): string {
   return formatActorDisplay({
@@ -72,10 +65,20 @@ function getActorSortableLabel(entry: AuditLogEntry): string {
   }).label;
 }
 
+function matchesAuditQuickSearch(entry: AuditLogEntry, rawQuery: string): boolean {
+  const query = rawQuery.trim();
+  if (!query) {
+    return true;
+  }
+  const searchable = `${getActorSortableLabel(entry)} ${getActorRoleLabel(entry.actorRole)} ${formatAuditAction(entry.action)}`;
+  return matchesSearchText(searchable, query);
+}
+
 export function AuditLogsTable({
   entries,
   totalPages,
   selectedEventId = null,
+  quickSearch = '',
   hasActiveFilters,
   isLoading,
   isFetching,
@@ -88,7 +91,11 @@ export function AuditLogsTable({
   onResetFilters,
 }: AuditLogsTableProps) {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+
+  const filteredEntries = useMemo(
+    () => entries.filter((entry) => matchesAuditQuickSearch(entry, quickSearch)),
+    [entries, quickSearch],
+  );
 
   const columns = useMemo<ColumnDef<AuditLogEntry>[]>(
     () => [
@@ -112,14 +119,6 @@ export function AuditLogsTable({
             getActorSortableLabel(rowA.original),
             getActorSortableLabel(rowB.original),
           ),
-        filterFn: (row, _columnId, filterValue: unknown) => {
-          const query = getStringFilter(filterValue);
-          if (!query.trim()) {
-            return true;
-          }
-          const searchable = `${getActorSortableLabel(row.original)} ${getActorRoleLabel(row.original.actorRole)}`;
-          return matchesSearchText(searchable, query);
-        },
         cell: ({ row }) => {
           const { actorName, actorEmail, actorUserId, actorRole } = row.original;
           const actor = formatActorDisplay({ actorName, actorEmail, actorUserId });
@@ -152,11 +151,6 @@ export function AuditLogsTable({
           compareLocaleText(
             formatAuditAction(rowA.original.action),
             formatAuditAction(rowB.original.action),
-          ),
-        filterFn: (row, _columnId, filterValue: unknown) =>
-          matchesSearchText(
-            formatAuditAction(row.original.action),
-            getStringFilter(filterValue),
           ),
         cell: ({ row }) => (
           <StatusBadge
@@ -231,29 +225,19 @@ export function AuditLogsTable({
   );
 
   const table = useReactTable({
-    data: entries,
+    data: filteredEntries,
     columns,
     pageCount: Math.max(totalPages, 1),
     state: {
       sorting,
-      columnFilters,
     },
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     manualPagination: true,
     getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
 
-  const hasLocalFilters = columnFilters.some(
-    (entry) => typeof entry.value === 'string' && entry.value.trim().length > 0,
-  );
   const visibleRows = table.getRowModel().rows;
-
-  const handleResetLocalFilters = () => {
-    setColumnFilters([]);
-  };
 
   const handleRowKeyDown = (
     event: KeyboardEvent<HTMLTableRowElement>,
@@ -280,15 +264,12 @@ export function AuditLogsTable({
     return <AuditTableEmpty hasActiveFilters={hasActiveFilters} onResetFilters={onResetFilters} />;
   }
 
-  const actorColumn = table.getColumn('actor');
-  const actionColumn = table.getColumn('action');
-
   return (
     <div className={`overflow-x-auto transition-opacity duration-150 ${isFetching ? 'opacity-65' : ''}`}>
       <table className="min-w-full border-collapse text-left">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="border-b border-hairline bg-surface-subtle">
+            <tr key={headerGroup.id} className="border-b border-hairline-strong bg-surface-subtle">
               {headerGroup.headers.map((header, index) => {
                 const isRight = RIGHT_ALIGNED_COLUMNS.has(header.column.id);
                 return (
@@ -310,48 +291,6 @@ export function AuditLogsTable({
               })}
             </tr>
           ))}
-          <tr className="border-b border-hairline-strong bg-surface-subtle/50">
-            <td className="border-l-2 border-l-transparent px-4 py-1.5" />
-            <td className="px-4 py-1.5">
-              <input
-                type="search"
-                value={getStringFilter(actorColumn?.getFilterValue())}
-                onChange={(event) =>
-                  actorColumn?.setFilterValue(event.target.value || undefined)
-                }
-                placeholder="Filtrar responsable..."
-                aria-label="Filtrar por responsable"
-                className={`${FILTER_INPUT_CLASSES} min-w-[140px] max-w-[210px]`}
-              />
-            </td>
-            <td className="px-4 py-1.5">
-              <input
-                type="search"
-                value={getStringFilter(actionColumn?.getFilterValue())}
-                onChange={(event) =>
-                  actionColumn?.setFilterValue(event.target.value || undefined)
-                }
-                placeholder="Filtrar acción..."
-                aria-label="Filtrar por acción"
-                className={`${FILTER_INPUT_CLASSES} min-w-[130px] max-w-[190px]`}
-              />
-            </td>
-            <td className="px-4 py-1.5" />
-            <td className="px-4 py-1.5" />
-            <td className="w-10 px-2 py-1.5 pr-3 text-right">
-              {hasLocalFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetLocalFilters}
-                  aria-label="Limpiar filtros de columna"
-                  title="Limpiar filtros de columna"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-hairline-strong bg-surface text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </td>
-          </tr>
         </thead>
         <tbody className="divide-y divide-hairline bg-surface">
           {visibleRows.length === 0 ? (
@@ -363,16 +302,18 @@ export function AuditLogsTable({
                   </div>
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-ink">
-                      Sin coincidencias para los filtros de columna
+                      Sin coincidencias para los filtros aplicados
                     </p>
                     <p className="max-w-sm text-xs text-ink-muted">
                       Ningún evento de esta página coincide con los criterios ingresados.
                     </p>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={handleResetLocalFilters}>
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Limpiar filtros de columna</span>
-                  </Button>
+                  {onResetFilters && (
+                    <Button variant="secondary" size="sm" onClick={onResetFilters}>
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Limpiar filtros</span>
+                    </Button>
+                  )}
                 </div>
               </td>
             </tr>
