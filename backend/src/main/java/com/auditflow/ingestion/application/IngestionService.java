@@ -22,13 +22,18 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Coordinates SHA-256 idempotency verification, batch registration, and Spring Batch job launch.
@@ -38,6 +43,7 @@ public class IngestionService implements IngestionUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionService.class);
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int MAX_FILENAME_LENGTH = 255;
 
     private final IngestionBatchJpaRepository batchRepository;
     private final JobLauncher jobLauncher;
@@ -56,11 +62,50 @@ public class IngestionService implements IngestionUseCase {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    /**
+     * Strips path traversal segments, path separators, and control characters, enforcing a valid .csv extension.
+     */
+    public static String sanitizeCsvFilename(String rawFilename) {
+        if (rawFilename == null || rawFilename.isBlank()) {
+            throw new InvalidIngestionFileException("El nombre del archivo CSV es obligatorio.");
+        }
+
+        String cleaned = rawFilename.replaceAll("[\\p{Cntrl}]", "").trim();
+        int lastSeparator = Math.max(cleaned.lastIndexOf('/'), cleaned.lastIndexOf('\\'));
+        if (lastSeparator >= 0) {
+            cleaned = cleaned.substring(lastSeparator + 1);
+        }
+
+        while (cleaned.contains("..")) {
+            cleaned = cleaned.replace("..", "");
+        }
+        cleaned = cleaned.replace("/", "").replace("\\", "").trim();
+
+        while (cleaned.startsWith(".")) {
+            cleaned = cleaned.substring(1);
+        }
+
+        cleaned = cleaned.replaceAll("[^a-zA-Z0-9._\\- ]", "_").trim();
+        if (cleaned.length() > MAX_FILENAME_LENGTH) {
+            cleaned = cleaned.substring(0, MAX_FILENAME_LENGTH - 4) + ".csv";
+        }
+
+        if (cleaned.isBlank()
+                || !cleaned.toLowerCase(Locale.ROOT).endsWith(".csv")
+                || cleaned.length() <= 4) {
+            throw new InvalidIngestionFileException("El archivo debe tener una extensión .csv válida.");
+        }
+
+        return cleaned;
+    }
+
     @Override
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public IngestionBatchResponse uploadAndProcess(UploadCsvCommand command) {
         validateUploadCommand(command);
 
         String normalizedTenantId = command.tenantId().trim();
+        String sanitizedFilename = sanitizeCsvFilename(command.originalFilename());
         String fileHash = HashUtils.sha256Hex(command.fileContent());
 
         if (batchRepository.existsByFileHash(fileHash)) {
@@ -78,7 +123,7 @@ public class IngestionService implements IngestionUseCase {
         IngestionBatch batch = new IngestionBatch(
                 normalizedTenantId,
                 command.sourceType(),
-                command.originalFilename().trim(),
+                sanitizedFilename,
                 fileHash,
                 uploadedBy
         );
@@ -103,8 +148,9 @@ public class IngestionService implements IngestionUseCase {
         try {
             jobLauncher.run(ingestionJob, jobParameters);
         } catch (Exception ex) {
+            log.error("Failed to launch ingestion batch job for batchId={}", savedBatch.getId(), ex);
             deleteQuietly(tempFile);
-            savedBatch.markFailed(0, 0, 0, "Error al iniciar el job de ingesta: " + ex.getMessage());
+            savedBatch.markFailed(0, 0, 0, "Error interno al iniciar el procesamiento batch del archivo.");
             batchRepository.save(savedBatch);
             throw new DomainException(
                     "INGESTION_JOB_ERROR",
@@ -120,32 +166,30 @@ public class IngestionService implements IngestionUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public PageResponse<IngestionBatchResponse> listBatches(String tenantId, int page, int size) {
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new AccessDeniedException("El identificador de tenant es obligatorio.");
+        }
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(safePage, safeSize);
 
-        Page<IngestionBatch> result;
-        if (tenantId != null && !tenantId.isBlank()) {
-            result = batchRepository.findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenantId.trim(), pageable);
-        } else {
-            result = batchRepository.findByDeletedAtIsNullOrderByCreatedAtDesc(pageable);
-        }
+        Page<IngestionBatch> result = batchRepository
+                .findByTenantIdAndDeletedAtIsNullOrderByCreatedAtDesc(tenantId.trim(), pageable);
 
         return PageResponse.from(result.map(IngestionBatchResponse::from));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public IngestionBatchResponse getBatch(Long id, String tenantId) {
-        IngestionBatch batch;
-        if (tenantId != null && !tenantId.isBlank()) {
-            batch = batchRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId.trim())
-                    .orElseThrow(() -> new IngestionBatchNotFoundException(id));
-        } else {
-            batch = batchRepository.findByIdAndDeletedAtIsNull(id)
-                    .orElseThrow(() -> new IngestionBatchNotFoundException(id));
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new AccessDeniedException("El identificador de tenant es obligatorio.");
         }
+        IngestionBatch batch = batchRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, tenantId.trim())
+                .orElseThrow(() -> new IngestionBatchNotFoundException(id));
         return IngestionBatchResponse.from(batch);
     }
 
@@ -171,31 +215,15 @@ public class IngestionService implements IngestionUseCase {
 
         if (authenticatedUsername != null && !authenticatedUsername.isBlank()) {
             List<Long> byEmail = jdbcTemplate.queryForList(
-                    "SELECT id FROM users WHERE email = :email AND deleted_at IS NULL LIMIT 1",
-                    new MapSqlParameterSource("email", authenticatedUsername.trim()),
+                    "SELECT id FROM users WHERE email = :email AND tenant_id = :tenantId AND deleted_at IS NULL LIMIT 1",
+                    new MapSqlParameterSource()
+                            .addValue("email", authenticatedUsername.trim())
+                            .addValue("tenantId", tenantId),
                     Long.class
             );
             if (!byEmail.isEmpty()) {
                 return byEmail.getFirst();
             }
-        }
-
-        List<Long> byTenant = jdbcTemplate.queryForList(
-                "SELECT id FROM users WHERE tenant_id = :tenantId AND deleted_at IS NULL ORDER BY id ASC LIMIT 1",
-                new MapSqlParameterSource("tenantId", tenantId),
-                Long.class
-        );
-        if (!byTenant.isEmpty()) {
-            return byTenant.getFirst();
-        }
-
-        List<Long> anyUser = jdbcTemplate.queryForList(
-                "SELECT id FROM users WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1",
-                new MapSqlParameterSource(),
-                Long.class
-        );
-        if (!anyUser.isEmpty()) {
-            return anyUser.getFirst();
         }
 
         throw new DomainException(
@@ -207,10 +235,15 @@ public class IngestionService implements IngestionUseCase {
 
     private Path writeTempCsvFile(byte[] content) {
         try {
-            Path tempFile = Files.createTempFile("auditflow-ingestion-", ".csv");
-            Files.write(tempFile, content);
+            Path tempDir = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize();
+            Path tempFile = tempDir.resolve("auditflow-ingestion-" + UUID.randomUUID() + ".csv").normalize();
+            if (!tempFile.startsWith(tempDir)) {
+                throw new IOException("Resolved temporary file escaped temporary directory.");
+            }
+            Files.write(tempFile, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             return tempFile;
         } catch (IOException ex) {
+            log.error("Failed to create temporary ingestion CSV file", ex);
             throw new DomainException(
                     "TEMP_FILE_ERROR",
                     "No se pudo almacenar temporalmente el archivo CSV para su procesamiento.",

@@ -3,6 +3,7 @@ package com.auditflow.reconciliation.application;
 import com.auditflow.reconciliation.domain.ReconciliationAnomaly;
 import com.auditflow.reconciliation.domain.ReconciliationRuleStrategy;
 import com.auditflow.reconciliation.infrastructure.persistence.ReconciliationAnomalyJpaRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,11 +34,13 @@ public class ReconciliationEngine {
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public ReconciliationRunResponse run(String tenantId) {
         return run(tenantId, null);
     }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public ReconciliationRunResponse run(String tenantId, Long batchId) {
         int totalFindings = 0;
         int newAnomaliesCreated = 0;

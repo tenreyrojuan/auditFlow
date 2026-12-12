@@ -6,6 +6,7 @@ import com.auditflow.shared.domain.PageResponse;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +47,7 @@ public class AuditTrailService implements AuditTrailRecorder {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('SUPERVISOR', 'ADMIN')")
     public PageResponse<AuditLogResponse> findAuditLogs(
             String tenantId,
             String entityType,

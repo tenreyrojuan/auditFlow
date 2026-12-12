@@ -28,7 +28,13 @@ public class JwtService {
 
     public JwtService(JwtProperties properties) {
         this.properties = properties;
-        this.signingKey = Keys.hmacShaKeyFor(properties.secret().getBytes(StandardCharsets.UTF_8));
+        byte[] secretBytes = properties.secret().getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < JwtProperties.MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT secret must be at least " + JwtProperties.MIN_SECRET_BYTES + " bytes (256 bits)."
+            );
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secretBytes);
     }
 
     public String generateToken(AuthenticatedUser user) {

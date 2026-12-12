@@ -1,6 +1,9 @@
 package com.auditflow.ingestion.infrastructure.web;
 
+import com.auditflow.identity.application.AuthenticatedContextResolver;
+import com.auditflow.identity.application.AuthenticatedUser;
 import com.auditflow.ingestion.application.IngestionBatchResponse;
+import com.auditflow.ingestion.application.IngestionService;
 import com.auditflow.ingestion.application.IngestionUseCase;
 import com.auditflow.ingestion.domain.InvalidIngestionFileException;
 import com.auditflow.ingestion.domain.SourceType;
@@ -22,17 +25,21 @@ import java.io.IOException;
 
 /**
  * REST endpoints for CSV file ingestion and batch status tracking.
+ * All tenant and user context is strictly derived from the authenticated principal.
  */
 @RestController
 @RequestMapping("/api/v1/ingestions")
 public class IngestionController {
 
-    private static final String DEFAULT_TENANT_ID = "default-tenant";
-
     private final IngestionUseCase ingestionUseCase;
+    private final AuthenticatedContextResolver contextResolver;
 
-    public IngestionController(IngestionUseCase ingestionUseCase) {
+    public IngestionController(
+            IngestionUseCase ingestionUseCase,
+            AuthenticatedContextResolver contextResolver
+    ) {
         this.ingestionUseCase = ingestionUseCase;
+        this.contextResolver = contextResolver;
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -40,13 +47,19 @@ public class IngestionController {
     public ResponseEntity<IngestionBatchResponse> uploadBatch(
             @RequestParam("file") MultipartFile file,
             @RequestParam("sourceType") SourceType sourceType,
-            @RequestParam(value = "tenantId", defaultValue = DEFAULT_TENANT_ID) String tenantId,
+            @RequestParam(value = "tenantId", required = false) String tenantId,
             @RequestParam(value = "uploadedBy", required = false) Long uploadedBy,
             Authentication authentication
     ) {
+        AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
+        String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
+        Long effectiveUploadedBy = contextResolver.resolveUserId(uploadedBy, currentUser);
+
         if (file == null || file.isEmpty()) {
             throw new InvalidIngestionFileException("El archivo CSV es obligatorio y no puede estar vacío.");
         }
+
+        String sanitizedFilename = IngestionService.sanitizeCsvFilename(file.getOriginalFilename());
 
         byte[] content;
         try {
@@ -55,19 +68,18 @@ public class IngestionController {
             throw new InvalidIngestionFileException("No se pudo leer el contenido del archivo CSV cargado.");
         }
 
-        String originalFilename = file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank()
-                ? file.getOriginalFilename()
-                : "upload.csv";
-        String authenticatedUsername = authentication != null ? authentication.getName() : null;
+        if (content.length == 0) {
+            throw new InvalidIngestionFileException("El archivo CSV es obligatorio y no puede estar vacío.");
+        }
 
         IngestionBatchResponse response = ingestionUseCase.uploadAndProcess(
                 new IngestionUseCase.UploadCsvCommand(
-                        tenantId,
+                        effectiveTenantId,
                         sourceType,
-                        originalFilename,
+                        sanitizedFilename,
                         content,
-                        uploadedBy,
-                        authenticatedUsername
+                        effectiveUploadedBy,
+                        currentUser.email()
                 )
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -78,17 +90,23 @@ public class IngestionController {
     public ResponseEntity<PageResponse<IngestionBatchResponse>> listBatches(
             @RequestParam(value = "tenantId", required = false) String tenantId,
             @RequestParam(value = "page", defaultValue = "0") int page,
-            @RequestParam(value = "size", defaultValue = "20") int size
+            @RequestParam(value = "size", defaultValue = "20") int size,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(ingestionUseCase.listBatches(tenantId, page, size));
+        AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
+        String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
+        return ResponseEntity.ok(ingestionUseCase.listBatches(effectiveTenantId, page, size));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public ResponseEntity<IngestionBatchResponse> getBatch(
             @PathVariable Long id,
-            @RequestParam(value = "tenantId", required = false) String tenantId
+            @RequestParam(value = "tenantId", required = false) String tenantId,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(ingestionUseCase.getBatch(id, tenantId));
+        AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
+        String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
+        return ResponseEntity.ok(ingestionUseCase.getBatch(id, effectiveTenantId));
     }
 }

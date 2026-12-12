@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Idempotent local-development seeder for default AuditFlow users.
  */
 @Component
-@Profile("!test")
+@Profile("!test & !prod")
 public class IdentityDataSeeder implements ApplicationRunner {
 
     public static final String DEFAULT_TENANT_ID = "default-tenant";
