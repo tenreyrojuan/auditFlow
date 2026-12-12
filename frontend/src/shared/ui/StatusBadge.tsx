@@ -24,7 +24,7 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium leading-4 ${
+      className={`inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium leading-4 ${
         mono ? 'font-mono tabular-nums' : ''
       } ${TONE_CLASSES[tone]} ${className}`}
     >
