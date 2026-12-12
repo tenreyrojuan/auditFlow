@@ -1,12 +1,26 @@
-import axios, { AxiosError } from 'axios';
-import type { ProblemDetail } from '@/shared/types/problemDetail';
+import axios from 'axios';
+import { type ApiError, parseProblemDetail } from '@/shared/types/problemDetail';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'auditflow_access_token';
 export const AUTH_UNAUTHORIZED_EVENT = 'auditflow:unauthorized';
 export const AUTH_FORBIDDEN_EVENT = 'auditflow:forbidden';
 
+const LOGIN_ENDPOINT_PATH = '/api/v1/auth/login';
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string): void {
+  localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+}
+
+export function clearStoredToken(): void {
+  localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
 export const httpClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api/v1',
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8080',
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -15,7 +29,7 @@ export const httpClient = axios.create({
 });
 
 httpClient.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  const token = getStoredToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -24,20 +38,26 @@ httpClient.interceptors.request.use((config) => {
 
 httpClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ProblemDetail>) => {
-    const status = error.response?.status;
+  (error: unknown) => {
+    const apiError = parseProblemDetail(error);
+    const requestUrl = axios.isAxiosError(error) ? (error.config?.url ?? '') : '';
+    const isLoginRequest = requestUrl.includes(LOGIN_ENDPOINT_PATH);
 
-    if (status === 401) {
-      sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    if (apiError.status === 401 && !isLoginRequest) {
+      clearStoredToken();
       window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
-    } else if (status === 403) {
+
+      if (window.location.pathname !== '/login') {
+        window.location.replace('/login');
+      }
+    } else if (apiError.status === 403) {
       window.dispatchEvent(
-        new CustomEvent<ProblemDetail | undefined>(AUTH_FORBIDDEN_EVENT, {
-          detail: error.response?.data,
+        new CustomEvent<ApiError>(AUTH_FORBIDDEN_EVENT, {
+          detail: apiError,
         }),
       );
     }
 
-    return Promise.reject(error);
+    return Promise.reject(apiError);
   },
 );

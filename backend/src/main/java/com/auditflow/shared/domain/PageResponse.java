@@ -5,7 +5,7 @@ import org.springframework.data.domain.Page;
 import java.util.List;
 
 /**
- * Standard server-side pagination response contract shared with the React frontend.
+ * Standard server-side pagination response
  */
 public record PageResponse<T>(
         List<T> content,

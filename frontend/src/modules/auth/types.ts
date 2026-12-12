@@ -1,8 +1,8 @@
-export type UserRole = 'ANALYST' | 'SUPERVISOR' | 'ADMIN';
-
-export interface AuthUser {
-  userId: number;
-  tenantId: string;
-  email: string;
-  role: UserRole;
-}
+export {
+  DEV_ACCOUNTS,
+  type AuthUser,
+  type DevAccountHint,
+  type LoginCredentials,
+  type LoginResponse,
+  type UserRole,
+} from '@/modules/auth/domain/auth.types';

@@ -4,20 +4,12 @@ import {
   type RouteObject,
   RouterProvider,
 } from 'react-router-dom';
-import { useAuth } from '@/app/providers/AuthContext';
+import { ProtectedRoute } from '@/app/ProtectedRoute';
 import { AuditPage } from '@/modules/audit/pages/AuditPage';
 import { LoginPage } from '@/modules/auth/pages/LoginPage';
 import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage';
 import { UploadsPage } from '@/modules/uploads/pages/UploadsPage';
 import { AppLayout } from '@/shared/ui/AppLayout';
-
-function ProtectedShell() {
-  const { isAuthenticated } = useAuth();
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-  return <AppLayout />;
-}
 
 const routes: RouteObject[] = [
   {
@@ -26,7 +18,11 @@ const routes: RouteObject[] = [
   },
   {
     path: '/',
-    element: <ProtectedShell />,
+    element: (
+      <ProtectedRoute>
+        <AppLayout />
+      </ProtectedRoute>
+    ),
     children: [
       {
         index: true,
@@ -42,7 +38,11 @@ const routes: RouteObject[] = [
       },
       {
         path: 'audit',
-        element: <AuditPage />,
+        element: (
+          <ProtectedRoute allowedRoles={['SUPERVISOR', 'ADMIN']}>
+            <AuditPage />
+          </ProtectedRoute>
+        ),
       },
     ],
   },

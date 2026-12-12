@@ -1,1 +1,67 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Surfaces — Tinta & Papel Contable */
+  --color-canvas: oklch(0.982 0.004 85);
+  --color-sidebar: oklch(0.958 0.006 85);
+  --color-surface: oklch(1 0 0);
+  --color-surface-subtle: oklch(0.97 0.005 85);
+
+  /* Borders & Ink */
+  --color-hairline: oklch(0.895 0.008 85);
+  --color-hairline-strong: oklch(0.81 0.01 85);
+  --color-ink: oklch(0.205 0.015 252);
+  --color-ink-muted: oklch(0.47 0.014 252);
+  --color-ink-subtle: oklch(0.60 0.01 252);
+
+  /* Brand — Hue Shift -35deg in OKLCH */
+  --color-brand: oklch(0.32 0.085 252);
+  --color-brand-hover: oklch(0.27 0.08 252);
+  --color-brand-accent: oklch(0.44 0.095 217);
+  --color-brand-soft: oklch(0.94 0.02 235);
+
+  /* Financial Semantics (High Contrast, Desaturated) */
+  --color-status-ok-bg: oklch(0.945 0.024 158);
+  --color-status-ok-fg: oklch(0.35 0.085 158);
+  --color-status-ok-border: oklch(0.84 0.045 158);
+
+  --color-status-warn-bg: oklch(0.952 0.032 82);
+  --color-status-warn-fg: oklch(0.40 0.095 72);
+  --color-status-warn-border: oklch(0.85 0.055 78);
+
+  --color-status-danger-bg: oklch(0.95 0.024 25);
+  --color-status-danger-fg: oklch(0.41 0.125 25);
+  --color-status-danger-hover: oklch(0.35 0.12 25);
+  --color-status-danger-border: oklch(0.85 0.055 25);
+
+  --color-status-closed-bg: oklch(0.935 0.006 252);
+  --color-status-closed-fg: oklch(0.38 0.012 252);
+  --color-status-closed-border: oklch(0.84 0.01 252);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    caret-color: var(--color-brand);
+  }
+}
+
+.bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-accent) 100%);
+}
+
+.bg-ledger-grid {
+  background-image:
+    linear-gradient(to right, oklch(1 0 0 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
