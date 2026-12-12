@@ -4,6 +4,7 @@ import type {
   IngestionStatusMeta,
   SourceType,
 } from '@/modules/uploads/domain/uploads.types';
+import { formatSourceType } from '@/shared/domain/domainLabels';
 
 export const DEFAULT_TENANT_ID = 'default-tenant';
 export const DEFAULT_UPLOADS_PAGE_SIZE = 10;
@@ -11,11 +12,21 @@ export const DEFAULT_UPLOADS_PAGE_SIZE = 10;
 export const EXPECTED_CSV_COLUMNS =
   'cuit, issue_date, amount, currency, reference_number, description';
 
+export const CSV_TEMPLATE_FILENAME = 'plantilla_auditflow.csv';
+
+const CSV_TEMPLATE_HEADER = 'cuit,issue_date,amount,currency,reference_number,description';
+const CSV_TEMPLATE_EXAMPLE_ROW =
+  '30712345671,2026-03-15,150000.00,ARS,FAC-A-0001-00001234,Factura de servicios profesionales';
+
+export function buildCsvTemplateContent(): string {
+  return `${CSV_TEMPLATE_HEADER}\n${CSV_TEMPLATE_EXAMPLE_ROW}\n`;
+}
+
 export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
-  AFIP_PURCHASES: 'Libro IVA Compras (AFIP)',
-  AFIP_SALES: 'Libro IVA Ventas (AFIP)',
-  BANK_STATEMENT: 'Extracto bancario',
-  ERP_LEDGER: 'Asientos contables (ERP)',
+  AFIP_PURCHASES: formatSourceType('AFIP_PURCHASES'),
+  AFIP_SALES: formatSourceType('AFIP_SALES'),
+  BANK_STATEMENT: formatSourceType('BANK_STATEMENT'),
+  ERP_LEDGER: formatSourceType('ERP_LEDGER'),
 };
 
 export const SOURCE_TYPE_OPTIONS: readonly { value: SourceType; label: string }[] = [
@@ -30,6 +41,20 @@ export const INGESTION_STATUS_META: Record<IngestionStatus, IngestionStatusMeta>
   PROCESSING: { label: 'Procesando', tone: 'info' },
   COMPLETED: { label: 'Procesado', tone: 'success' },
   FAILED: { label: 'Con errores', tone: 'danger' },
+};
+
+export const INGESTION_STATUS_OPTIONS: readonly { value: IngestionStatus; label: string }[] = [
+  { value: 'PENDING', label: INGESTION_STATUS_META.PENDING.label },
+  { value: 'PROCESSING', label: INGESTION_STATUS_META.PROCESSING.label },
+  { value: 'COMPLETED', label: INGESTION_STATUS_META.COMPLETED.label },
+  { value: 'FAILED', label: INGESTION_STATUS_META.FAILED.label },
+];
+
+export const INGESTION_STATUS_SORT_RANK: Record<IngestionStatus, number> = {
+  PENDING: 0,
+  PROCESSING: 1,
+  COMPLETED: 2,
+  FAILED: 3,
 };
 
 const INTEGER_FORMATTER = new Intl.NumberFormat('es-AR');
@@ -87,11 +112,11 @@ export function formatFileSize(bytes: number): string {
   return `${(kilobytes / 1024).toFixed(2)} MB`;
 }
 
-export function truncateControlHash(hash: string, visibleChars = 12): string {
+export function truncateControlHash(hash: string, visibleChars = 8): string {
   if (hash.length <= visibleChars) {
     return hash;
   }
-  return `${hash.slice(0, visibleChars)}…`;
+  return hash.slice(0, visibleChars);
 }
 
 export function formatBuenosAiresTimestamp(isoUtc: string): string {
