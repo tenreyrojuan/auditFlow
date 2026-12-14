@@ -8,6 +8,7 @@ import com.auditflow.shared.domain.PageResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,5 +46,17 @@ public class AuditController {
         AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
         String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
         return auditTrailService.findAuditLogs(effectiveTenantId, entityType, entityId, page, size);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('SUPERVISOR', 'ADMIN')")
+    public AuditLogResponse getAuditLog(
+            @PathVariable Long id,
+            @RequestParam(required = false) String tenantId,
+            Authentication authentication
+    ) {
+        AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
+        String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
+        return auditTrailService.getAuditLog(id, effectiveTenantId);
     }
 }

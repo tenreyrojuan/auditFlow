@@ -72,6 +72,18 @@ public class ReconciliationController {
         return ResponseEntity.ok(anomalyWorkflowService.listAnomalies(effectiveTenantId, status, severity, page, size));
     }
 
+    @GetMapping("/anomalies/{id}")
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
+    public ResponseEntity<AnomalyResponse> getAnomaly(
+            @PathVariable Long id,
+            @RequestParam(required = false) String tenantId,
+            Authentication authentication
+    ) {
+        AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
+        String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
+        return ResponseEntity.ok(anomalyWorkflowService.getAnomaly(id, effectiveTenantId));
+    }
+
     @PatchMapping("/anomalies/{id}/status")
     @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public ResponseEntity<AnomalyResponse> transitionAnomalyStatus(

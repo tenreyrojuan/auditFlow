@@ -224,6 +224,63 @@ class ReconciliationIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code", is("INVALID_STATE_TRANSITION")));
     }
 
+    @Test
+    void shouldNotReopenClosedAnomalyOnSubsequentReconciliationRunAndShouldReturnDetailById() throws Exception {
+        Long anomalyId = seedSingleUnmatchedAnomaly();
+
+        mockMvc.perform(get("/api/v1/reconciliations/anomalies/{id}", anomalyId)
+                        .param("tenantId", TENANT_ID)
+                        .with(asUser(analystUserId, "analyst@reconciliation.test", UserRole.ANALYST)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(anomalyId.intValue())))
+                .andExpect(jsonPath("$.status", is("DETECTED")));
+
+        transitionAs(anomalyId, AnomalyStatus.IN_REVIEW, "Inicio revisión.", analystUserId,
+                "analyst@reconciliation.test", UserRole.ANALYST);
+        transitionAs(anomalyId, AnomalyStatus.RECONCILED, "Conciliado.", analystUserId,
+                "analyst@reconciliation.test", UserRole.ANALYST);
+        transitionAs(anomalyId, AnomalyStatus.CLOSED, "Cerrado definitivo.", supervisorUserId,
+                "supervisor@reconciliation.test", UserRole.SUPERVISOR);
+
+        // Re-running reconciliation must NOT recreate the closed anomaly
+        mockMvc.perform(post("/api/v1/reconciliations/run")
+                        .param("tenantId", TENANT_ID)
+                        .with(asUser(analystUserId, "analyst@reconciliation.test", UserRole.ANALYST)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.newAnomaliesCreated", is(0)))
+                .andExpect(jsonPath("$.skippedExisting", is(1)));
+    }
+
+    @Test
+    void shouldEnforceCurrencyMatchAndIgnoreFailedBatchesDuringReconciliation() throws Exception {
+        // USD invoice + ARS bank movement with same CUIT and numeric amount -> must remain UNMATCHED
+        insertFinancialRecord(
+                afipBatchId, "AFIP_PURCHASES", "INVOICE_A",
+                "30-77777777-3", "0003-00000100", LocalDate.of(2026, 4, 10),
+                "USD", new BigDecimal("1000.0000")
+        );
+        insertFinancialRecord(
+                bankBatchId, "BANK_STATEMENT", "DEBIT",
+                "30-77777777-3", "BANK-ARS-100", LocalDate.of(2026, 4, 10),
+                "ARS", new BigDecimal("1000.0000")
+        );
+
+        // Record inside a FAILED batch -> must be completely ignored
+        Long failedBatchId = insertBatchWithStatus("AFIP_PURCHASES", "broken.csv", analystUserId, "FAILED");
+        insertFinancialRecord(
+                failedBatchId, "AFIP_PURCHASES", "INVOICE_A",
+                "30-76666666-4", "0004-00000999", LocalDate.of(2026, 4, 12),
+                "ARS", new BigDecimal("5000.0000")
+        );
+
+        mockMvc.perform(post("/api/v1/reconciliations/run")
+                        .param("tenantId", TENANT_ID)
+                        .with(asUser(analystUserId, "analyst@reconciliation.test", UserRole.ANALYST)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalFindings", is(1)))
+                .andExpect(jsonPath("$.newAnomaliesCreated", is(1)));
+    }
+
     private Long seedSingleUnmatchedAnomaly() throws Exception {
         insertFinancialRecord(
                 afipBatchId, "AFIP_PURCHASES", "INVOICE_A",
@@ -289,19 +346,24 @@ class ReconciliationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Long insertBatch(String sourceType, String filename, Long uploadedBy) {
+        return insertBatchWithStatus(sourceType, filename, uploadedBy, "COMPLETED");
+    }
+
+    private Long insertBatchWithStatus(String sourceType, String filename, Long uploadedBy, String status) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         String fileHash = (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", "").substring(0, 64);
         jdbcTemplate.update(con -> {
             PreparedStatement ps = con.prepareStatement(
                     "INSERT INTO ingestion_batches (tenant_id, source_type, original_filename, file_hash, status, total_rows, processed_rows, failed_rows, uploaded_by) "
-                            + "VALUES (?, ?, ?, ?, 'COMPLETED', 1, 1, 0, ?)",
+                            + "VALUES (?, ?, ?, ?, ?, 1, 1, 0, ?)",
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, TENANT_ID);
             ps.setString(2, sourceType);
             ps.setString(3, filename);
             ps.setString(4, fileHash);
-            ps.setLong(5, uploadedBy);
+            ps.setString(5, status);
+            ps.setLong(6, uploadedBy);
             return ps;
         }, keyHolder);
         return keyHolder.getKey().longValue();
@@ -316,10 +378,23 @@ class ReconciliationIntegrationTest extends AbstractIntegrationTest {
             LocalDate issueDate,
             BigDecimal amount
     ) {
+        insertFinancialRecord(batchId, sourceType, recordType, cuit, documentNumber, issueDate, "ARS", amount);
+    }
+
+    private void insertFinancialRecord(
+            Long batchId,
+            String sourceType,
+            String recordType,
+            String cuit,
+            String documentNumber,
+            LocalDate issueDate,
+            String currency,
+            BigDecimal amount
+    ) {
         String rowHash = (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", "").substring(0, 64);
         jdbcTemplate.update(
                 "INSERT INTO financial_records (tenant_id, batch_id, source_type, record_type, cuit, document_number, issue_date, currency, net_amount, tax_amount, amount, row_hash) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 'ARS', ?, 0.0000, ?, ?)",
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0000, ?, ?)",
                 TENANT_ID,
                 batchId,
                 sourceType,
@@ -327,6 +402,7 @@ class ReconciliationIntegrationTest extends AbstractIntegrationTest {
                 cuit,
                 documentNumber,
                 Date.valueOf(issueDate),
+                currency,
                 amount,
                 amount,
                 rowHash

@@ -3,8 +3,10 @@ package com.auditflow.audit.application;
 import com.auditflow.audit.domain.AuditLog;
 import com.auditflow.audit.infrastructure.persistence.JpaAuditLogRepository;
 import com.auditflow.shared.application.PageRequests;
+import com.auditflow.shared.domain.DomainException;
 import com.auditflow.shared.domain.PageResponse;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,5 +60,17 @@ public class AuditTrailService implements AuditTrailRecorder {
                 .map(AuditLogResponse::from);
 
         return PageResponse.from(resultPage);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('SUPERVISOR', 'ADMIN')")
+    public AuditLogResponse getAuditLog(Long id, String tenantId) {
+        AuditLog entry = auditLogRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new DomainException(
+                        "AUDIT_LOG_NOT_FOUND",
+                        "No se encontró el evento de auditoría con id " + id + ".",
+                        HttpStatus.NOT_FOUND
+                ));
+        return AuditLogResponse.from(entry);
     }
 }

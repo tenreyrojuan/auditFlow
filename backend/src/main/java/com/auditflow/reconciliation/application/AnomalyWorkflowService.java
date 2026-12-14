@@ -55,6 +55,19 @@ public class AnomalyWorkflowService {
         return PageResponse.from(resultPage);
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
+    public AnomalyResponse getAnomaly(Long anomalyId, String tenantId) {
+        ReconciliationAnomaly anomaly = anomalyRepository
+                .findByIdAndTenantIdAndDeletedAtIsNull(anomalyId, tenantId)
+                .orElseThrow(() -> new DomainException(
+                        "ANOMALY_NOT_FOUND",
+                        "No se encontró la anomalía con id " + anomalyId + ".",
+                        HttpStatus.NOT_FOUND
+                ));
+        return AnomalyResponse.from(anomaly);
+    }
+
     @Transactional
     @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
     public AnomalyResponse transitionStatus(

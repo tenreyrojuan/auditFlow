@@ -7,12 +7,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+
 /**
  * Append-only Spring Data repository (intentionally omits delete methods).
  */
 public interface JpaAuditLogRepository extends Repository<AuditLog, Long> {
 
     AuditLog save(AuditLog auditLog);
+
+    Optional<AuditLog> findByIdAndTenantId(Long id, String tenantId);
 
     Page<AuditLog> findByTenantIdOrderByOccurredAtDesc(String tenantId, Pageable pageable);
 

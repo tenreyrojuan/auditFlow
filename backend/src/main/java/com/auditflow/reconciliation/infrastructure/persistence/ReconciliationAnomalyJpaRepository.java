@@ -23,13 +23,15 @@ public interface ReconciliationAnomalyJpaRepository extends JpaRepository<Reconc
             FROM ReconciliationAnomaly a
             WHERE a.tenantId = :tenantId
               AND a.primaryRecordId = :primaryRecordId
+              AND ((:secondaryRecordId IS NULL AND a.secondaryRecordId IS NULL)
+                   OR a.secondaryRecordId = :secondaryRecordId)
               AND a.ruleCode = :ruleCode
-              AND a.status <> com.auditflow.reconciliation.domain.AnomalyStatus.CLOSED
               AND a.deletedAt IS NULL
             """)
-    boolean existsOpenAnomaly(
+    boolean existsAnomalyForFinding(
             @Param("tenantId") String tenantId,
             @Param("primaryRecordId") Long primaryRecordId,
+            @Param("secondaryRecordId") Long secondaryRecordId,
             @Param("ruleCode") String ruleCode
     );
 

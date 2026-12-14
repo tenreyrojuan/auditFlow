@@ -15,10 +15,44 @@ import java.util.List;
 @Repository
 public class ReconciliationJdbcRepository {
 
+    private static final int RECONCILIATION_LOCK_TIMEOUT_SECONDS = 10;
+
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
     public ReconciliationJdbcRepository(NamedParameterJdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    /**
+     * Acquires a MySQL session-scoped advisory lock per tenant to serialize concurrent reconciliation runs.
+     */
+    public boolean acquireReconciliationLock(String tenantId) {
+        String lockName = buildLockName(tenantId);
+        Integer result = jdbcTemplate.queryForObject(
+                "SELECT GET_LOCK(:lockName, :timeoutSeconds)",
+                new MapSqlParameterSource()
+                        .addValue("lockName", lockName)
+                        .addValue("timeoutSeconds", RECONCILIATION_LOCK_TIMEOUT_SECONDS),
+                Integer.class
+        );
+        return Integer.valueOf(1).equals(result);
+    }
+
+    /**
+     * Releases the MySQL session-scoped advisory lock acquired for the tenant.
+     */
+    public void releaseReconciliationLock(String tenantId) {
+        String lockName = buildLockName(tenantId);
+        jdbcTemplate.queryForObject(
+                "SELECT RELEASE_LOCK(:lockName)",
+                new MapSqlParameterSource("lockName", lockName),
+                Integer.class
+        );
+    }
+
+    private static String buildLockName(String tenantId) {
+        String raw = "auditflow_reconcile_" + tenantId;
+        return raw.length() <= 64 ? raw : raw.substring(0, 64);
     }
 
     public record DuplicateRecordCandidate(
@@ -57,14 +91,23 @@ public class ReconciliationJdbcRepository {
                     r1.amount,
                     COALESCE(NULLIF(TRIM(r1.document_number), ''), NULLIF(TRIM(r1.external_reference), '')) AS reference_number
                 FROM financial_records r1
+                INNER JOIN ingestion_batches b1
+                    ON b1.id = r1.batch_id
+                    AND b1.status = 'COMPLETED'
+                    AND b1.deleted_at IS NULL
                 INNER JOIN financial_records r2
                     ON r1.tenant_id = r2.tenant_id
                     AND r1.source_type = r2.source_type
                     AND r1.cuit = r2.cuit
+                    AND r1.currency = r2.currency
                     AND r1.amount = r2.amount
                     AND COALESCE(NULLIF(TRIM(r1.document_number), ''), NULLIF(TRIM(r1.external_reference), ''))
                         = COALESCE(NULLIF(TRIM(r2.document_number), ''), NULLIF(TRIM(r2.external_reference), ''))
                     AND r1.id < r2.id
+                INNER JOIN ingestion_batches b2
+                    ON b2.id = r2.batch_id
+                    AND b2.status = 'COMPLETED'
+                    AND b2.deleted_at IS NULL
                 WHERE r1.tenant_id = :tenantId
                   AND r1.deleted_at IS NULL
                   AND r2.deleted_at IS NULL
@@ -107,6 +150,10 @@ public class ReconciliationJdbcRepository {
                     afip.amount,
                     COALESCE(NULLIF(TRIM(afip.document_number), ''), NULLIF(TRIM(afip.external_reference), '')) AS reference_number
                 FROM financial_records afip
+                INNER JOIN ingestion_batches b_afip
+                    ON b_afip.id = afip.batch_id
+                    AND b_afip.status = 'COMPLETED'
+                    AND b_afip.deleted_at IS NULL
                 WHERE afip.tenant_id = :tenantId
                   AND afip.deleted_at IS NULL
                   AND afip.source_type IN ('AFIP_PURCHASES', 'AFIP_SALES')
@@ -125,10 +172,15 @@ public class ReconciliationJdbcRepository {
                   AND NOT EXISTS (
                       SELECT 1
                       FROM financial_records bank
+                      INNER JOIN ingestion_batches b_bank
+                          ON b_bank.id = bank.batch_id
+                          AND b_bank.status = 'COMPLETED'
+                          AND b_bank.deleted_at IS NULL
                       WHERE bank.tenant_id = afip.tenant_id
                         AND bank.deleted_at IS NULL
                         AND bank.source_type = 'BANK_STATEMENT'
                         AND bank.cuit = afip.cuit
+                        AND bank.currency = afip.currency
                         AND bank.issue_date BETWEEN DATE_SUB(afip.issue_date, INTERVAL :windowDays DAY)
                                                 AND DATE_ADD(afip.issue_date, INTERVAL :windowDays DAY)
                         AND bank.amount = afip.amount

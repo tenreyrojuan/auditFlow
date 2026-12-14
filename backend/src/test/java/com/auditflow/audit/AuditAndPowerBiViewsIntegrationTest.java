@@ -133,6 +133,22 @@ class AuditAndPowerBiViewsIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.content[0].newState").value("RECONCILED"))
                 .andExpect(jsonPath("$.content[1].entityType").value("ANOMALY"))
                 .andExpect(jsonPath("$.content[1].newState").value("IN_REVIEW"));
+
+        Long latestEventId = jdbcTemplate.queryForObject(
+                "SELECT id FROM audit_logs WHERE tenant_id = ? ORDER BY occurred_at DESC, id DESC LIMIT 1",
+                Long.class,
+                TEST_TENANT
+        );
+        mockMvc.perform(get("/api/v1/audit-logs/{id}", latestEventId)
+                        .param("tenantId", TEST_TENANT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(latestEventId))
+                .andExpect(jsonPath("$.newState").value("RECONCILED"));
+
+        mockMvc.perform(get("/api/v1/audit-logs/{id}", 999999999L)
+                        .param("tenantId", TEST_TENANT))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("AUDIT_LOG_NOT_FOUND"));
     }
 
     @Test

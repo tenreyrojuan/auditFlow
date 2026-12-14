@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -74,6 +75,10 @@ public class ReconciliationAnomaly extends BaseAuditEntity {
 
     @Column(name = "resolved_at")
     private Instant resolvedAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     protected ReconciliationAnomaly() {
         // Required by JPA
@@ -204,5 +209,9 @@ public class ReconciliationAnomaly extends BaseAuditEntity {
 
     public Instant getResolvedAt() {
         return resolvedAt;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }
