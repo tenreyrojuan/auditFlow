@@ -70,19 +70,23 @@ stateDiagram-v2
 
 Todos los endpoints privados requieren `Authorization: Bearer <JWT>`, devuelven errores en formato **RFC 7807 (`application/problem+json`)** y aplican rate limiting por IP con cabecera `Retry-After` (`429 Too Many Requests`).
 
-* **Auth**
-  * `POST /api/v1/auth/login` — Autenticación y emisión de JWT.
+* **Auth & Usuarios**
+  * `POST /api/v1/auth/login` — Autenticación y emisión de JWT (soporta `tenantId` opcional en entornos multi-tenant).
   * `GET /api/v1/auth/me` — Perfil y rol del usuario autenticado.
+  * `PATCH /api/v1/auth/password` — Rotación de contraseña del usuario autenticado.
+  * `GET /api/v1/users`, `POST /api/v1/users`, `PATCH /api/v1/users/{id}/role`, `PATCH /api/v1/users/{id}/status` — Administración de usuarios (`ADMIN`).
 * **Ingesta**
   * `POST /api/v1/ingestions/upload` — Carga `multipart/form-data` de archivos `.csv` (máx. `10 MB`).
   * `GET /api/v1/ingestions` — Listado paginado de lotes.
   * `GET /api/v1/ingestions/{id}` — Detalle y estado de un lote.
 * **Conciliación**
-  * `POST /api/v1/reconciliations/run` — Ejecuta el motor de reglas.
+  * `POST /api/v1/reconciliations/run` — Ejecuta el motor de reglas (serializado por tenant).
   * `GET /api/v1/reconciliations/anomalies` — Listado paginado filtrable por `status` y `severity`.
+  * `GET /api/v1/reconciliations/anomalies/{id}` — Detalle de una anomalía.
   * `PATCH /api/v1/reconciliations/anomalies/{id}/status` — Transición de estado con nota de resolución y registro en auditoría.
 * **Auditoría**
   * `GET /api/v1/audit-logs` — Consulta paginada del log inmutable (`SUPERVISOR` / `ADMIN`), filtrable por `entityType` y `entityId`.
+  * `GET /api/v1/audit-logs/{id}` — Detalle de un evento de auditoría (`SUPERVISOR` / `ADMIN`).
 
 ---
 
@@ -121,15 +125,27 @@ Disponible en `http://localhost:5173`. Desde **Cargas CSV → Importar CSV** se 
 
 ### Variables de entorno
 
-Consultar [`.env.example`](.env.example) para la lista completa. Variables críticas para producción:
+Consultar [`.env.example`](.env.example) para la lista completa. Variables críticas para producción (`SPRING_PROFILES_ACTIVE=prod`):
 
 | Variable | Descripción | Requerida en `prod` |
 | :--- | :--- | :---: |
-| `JWT_SECRET` | Clave HMAC-SHA256 para firmar tokens (mínimo 32 bytes) | Sí |
+| `SPRING_PROFILES_ACTIVE` | Debe fijarse en `prod` (desactiva seeders dev y exige secretos) | Sí |
+| `JWT_SECRET` | Clave HMAC-SHA256 aleatoria para firmar tokens (mínimo 32 bytes) | Sí |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma (sin `*`) | Sí |
-| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | Conexión a MySQL 8.4 | Sí |
-| `MYSQL_USER`, `MYSQL_PASSWORD` | Credenciales de base de datos | Sí |
-| `VITE_API_URL` | URL base del backend consumida por el frontend | Sí |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | Conexión a MySQL 8.4 (con `MYSQL_SSL_MODE=REQUIRED`) | Sí |
+| `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Credenciales de base de datos | Sí |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Provisiona de forma idempotente el `ADMIN` inicial en producción | Inicial |
+| `VITE_API_URL` | URL base del backend (vacío `""` detrás del proxy Nginx de producción) | Opcional |
+
+### Despliegue en producción (Docker Compose)
+
+```bash
+cp .env.example .env
+# Editar .env con secretos fuertes, SPRING_PROFILES_ACTIVE=prod y BOOTSTRAP_ADMIN_*
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+El stack productivo corre MySQL y el backend en una red privada interna (sin exponer `3306` ni `8080` al exterior) y sirve el frontend junto con el reverse proxy `/api/*` mediante Nginx no-root (`frontend/nginx.conf`). Ubicar un terminador TLS (Caddy, Traefik, Nginx o ALB) delante del puerto expuesto para habilitar HTTPS/HSTS.
 
 ### Formato CSV esperado
 
@@ -162,4 +178,4 @@ Las consultas analíticas se exponen mediante vistas SQL de solo lectura definid
 * `vw_pbi_reconciliation_summary` — KPIs agregados de anomalías por estado, severidad y montos.
 * `vw_pbi_anomalies_detail` — Detalle desnormalizado por fecha, CUIT, regla y estado de resolución.
 
-Desde Power BI Desktop: **Obtener datos → Base de datos MySQL**, conectar con un usuario de solo lectura y seleccionar las vistas `vw_pbi_*`.
+Desde Power BI Desktop: **Obtener datos → Base de datos MySQL**, conectar con el usuario de solo lectura creado con [`scripts/powerbi-readonly-user.sql`](scripts/powerbi-readonly-user.sql) y seleccionar las vistas `vw_pbi_*`.
