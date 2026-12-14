@@ -11,9 +11,6 @@ import com.auditflow.reconciliation.domain.AnomalySeverity;
 import com.auditflow.reconciliation.domain.AnomalyStatus;
 import com.auditflow.shared.domain.PageResponse;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -72,10 +69,7 @@ public class ReconciliationController {
     ) {
         AuthenticatedUser currentUser = contextResolver.requireCurrentUser(authentication);
         String effectiveTenantId = contextResolver.resolveTenantId(tenantId, currentUser);
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.min(Math.max(size, 1), 100);
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        return ResponseEntity.ok(anomalyWorkflowService.listAnomalies(effectiveTenantId, status, severity, pageable));
+        return ResponseEntity.ok(anomalyWorkflowService.listAnomalies(effectiveTenantId, status, severity, page, size));
     }
 
     @PatchMapping("/anomalies/{id}/status")

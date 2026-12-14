@@ -30,6 +30,10 @@ public enum AnomalyStatus {
         return target != null && allowedNextStates().contains(target);
     }
 
+    public boolean requiresSupervisoryRole() {
+        return this == CLOSED;
+    }
+
     public AnomalyStatus transitionTo(AnomalyStatus target) {
         if (!canTransitionTo(target)) {
             throw new DomainException(

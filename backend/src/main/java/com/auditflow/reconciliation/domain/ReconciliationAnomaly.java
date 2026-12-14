@@ -106,6 +106,25 @@ public class ReconciliationAnomaly extends BaseAuditEntity {
         this.description = description;
     }
 
+    public static ReconciliationAnomaly fromFinding(
+            String tenantId,
+            ReconciliationRuleStrategy.DetectedFinding finding
+    ) {
+        return new ReconciliationAnomaly(
+                tenantId,
+                finding.ruleCode(),
+                finding.severity(),
+                finding.primaryRecordId(),
+                finding.secondaryRecordId(),
+                finding.cuit(),
+                finding.issueDate(),
+                finding.expectedAmount(),
+                finding.actualAmount(),
+                finding.varianceAmount(),
+                finding.description()
+        );
+    }
+
     public AnomalyStatus transitionTo(AnomalyStatus targetStatus, Long actorUserId, String notes) {
         AnomalyStatus previous = this.status;
         this.status = this.status.transitionTo(targetStatus);

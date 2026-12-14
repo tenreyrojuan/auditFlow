@@ -2,15 +2,16 @@ package com.auditflow.reconciliation.application;
 
 import com.auditflow.audit.application.AuditTrailRecorder;
 import com.auditflow.identity.application.AuthenticatedUser;
-import com.auditflow.identity.domain.UserRole;
 import com.auditflow.reconciliation.domain.AnomalySeverity;
 import com.auditflow.reconciliation.domain.AnomalyStatus;
 import com.auditflow.reconciliation.domain.ReconciliationAnomaly;
 import com.auditflow.reconciliation.infrastructure.persistence.ReconciliationAnomalyJpaRepository;
+import com.auditflow.shared.application.PageRequests;
 import com.auditflow.shared.domain.DomainException;
 import com.auditflow.shared.domain.PageResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,6 +26,7 @@ public class AnomalyWorkflowService {
 
     private static final String AUDIT_ENTITY_TYPE = "RECONCILIATION_ANOMALY";
     private static final String AUDIT_ACTION_TRANSITION = "STATUS_TRANSITION";
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, "createdAt", "id");
 
     private final ReconciliationAnomalyJpaRepository anomalyRepository;
     private final AuditTrailRecorder auditTrailRecorder;
@@ -43,12 +45,14 @@ public class AnomalyWorkflowService {
             String tenantId,
             AnomalyStatus status,
             AnomalySeverity severity,
-            Pageable pageable
+            int page,
+            int size
     ) {
-        Page<AnomalyResponse> page = anomalyRepository
+        Pageable pageable = PageRequests.of(page, size, DEFAULT_SORT);
+        Page<AnomalyResponse> resultPage = anomalyRepository
                 .searchByTenant(tenantId, status, severity, pageable)
                 .map(AnomalyResponse::from);
-        return PageResponse.from(page);
+        return PageResponse.from(resultPage);
     }
 
     @Transactional
@@ -58,9 +62,7 @@ public class AnomalyWorkflowService {
             TransitionAnomalyRequest request,
             AuthenticatedUser actor
     ) {
-        if (request.targetStatus() == AnomalyStatus.CLOSED
-                && actor.role() != UserRole.SUPERVISOR
-                && actor.role() != UserRole.ADMIN) {
+        if (request.targetStatus().requiresSupervisoryRole() && !actor.role().isSupervisory()) {
             throw new AccessDeniedException("Solo un SUPERVISOR o ADMIN puede cerrar una anomalía.");
         }
 

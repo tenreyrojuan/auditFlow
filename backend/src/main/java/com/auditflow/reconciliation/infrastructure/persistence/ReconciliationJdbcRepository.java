@@ -145,8 +145,4 @@ public class ReconciliationJdbcRepository {
                 rs.getString("reference_number")
         ));
     }
-
-    protected NamedParameterJdbcTemplate jdbcTemplate() {
-        return jdbcTemplate;
-    }
 }

@@ -62,19 +62,7 @@ public class ReconciliationEngine {
                     continue;
                 }
 
-                ReconciliationAnomaly anomaly = new ReconciliationAnomaly(
-                        tenantId,
-                        finding.ruleCode(),
-                        finding.severity(),
-                        finding.primaryRecordId(),
-                        finding.secondaryRecordId(),
-                        finding.cuit(),
-                        finding.issueDate(),
-                        finding.expectedAmount(),
-                        finding.actualAmount(),
-                        finding.varianceAmount(),
-                        finding.description()
-                );
+                ReconciliationAnomaly anomaly = ReconciliationAnomaly.fromFinding(tenantId, finding);
                 anomalyRepository.save(anomaly);
                 newAnomaliesCreated++;
             }
