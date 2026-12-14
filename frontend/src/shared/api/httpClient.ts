@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { parseProblemDetail } from '@/shared/types/problemDetail';
+import { type ApiError, parseProblemDetail } from '@/shared/types/problemDetail';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'auditflow_access_token';
 export const AUTH_UNAUTHORIZED_EVENT = 'auditflow:unauthorized';
+export const AUTH_FORBIDDEN_EVENT = 'auditflow:forbidden';
 
 const LOGIN_ENDPOINT_PATH = '/api/v1/auth/login';
 
@@ -48,6 +49,12 @@ httpClient.interceptors.response.use(
     if (apiError.status === 401 && !isLoginRequest) {
       clearStoredToken();
       window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
+    } else if (apiError.status === 403) {
+      window.dispatchEvent(
+        new CustomEvent<ApiError>(AUTH_FORBIDDEN_EVENT, {
+          detail: apiError,
+        }),
+      );
     }
 
     return Promise.reject(apiError);
