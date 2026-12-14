@@ -1,5 +1,6 @@
 package com.auditflow.ingestion.infrastructure.batch;
 
+import com.auditflow.ingestion.application.TemporaryFileStorage;
 import com.auditflow.ingestion.infrastructure.persistence.IngestionBatchJpaRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,9 +10,6 @@ import org.springframework.batch.core.JobExecutionListener;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -24,9 +22,14 @@ public class IngestionJobCompletionListener implements JobExecutionListener {
     private static final Logger log = LoggerFactory.getLogger(IngestionJobCompletionListener.class);
 
     private final IngestionBatchJpaRepository batchRepository;
+    private final TemporaryFileStorage temporaryFileStorage;
 
-    public IngestionJobCompletionListener(IngestionBatchJpaRepository batchRepository) {
+    public IngestionJobCompletionListener(
+            IngestionBatchJpaRepository batchRepository,
+            TemporaryFileStorage temporaryFileStorage
+    ) {
         this.batchRepository = batchRepository;
+        this.temporaryFileStorage = temporaryFileStorage;
     }
 
     @Override
@@ -65,7 +68,7 @@ public class IngestionJobCompletionListener implements JobExecutionListener {
                 batchRepository.save(batch);
             });
         } finally {
-            deleteTempFile(filePath);
+            temporaryFileStorage.deleteQuietly(filePath);
         }
     }
 
@@ -76,16 +79,5 @@ public class IngestionJobCompletionListener implements JobExecutionListener {
         return exceptions.stream()
                 .map(ex -> ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName())
                 .collect(Collectors.joining(" | "));
-    }
-
-    private static void deleteTempFile(String filePath) {
-        if (filePath == null || filePath.isBlank()) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(Path.of(filePath));
-        } catch (IOException ex) {
-            log.warn("Failed to delete temporary ingestion file {}", filePath, ex);
-        }
     }
 }

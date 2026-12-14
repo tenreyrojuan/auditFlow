@@ -3,8 +3,8 @@ package com.auditflow.ingestion.infrastructure.web;
 import com.auditflow.identity.application.AuthenticatedContextResolver;
 import com.auditflow.identity.application.AuthenticatedUser;
 import com.auditflow.ingestion.application.IngestionBatchResponse;
-import com.auditflow.ingestion.application.IngestionService;
 import com.auditflow.ingestion.application.IngestionUseCase;
+import com.auditflow.ingestion.domain.CsvFilename;
 import com.auditflow.ingestion.domain.InvalidIngestionFileException;
 import com.auditflow.ingestion.domain.SourceType;
 import com.auditflow.shared.domain.PageResponse;
@@ -59,7 +59,7 @@ public class IngestionController {
             throw new InvalidIngestionFileException("El archivo CSV es obligatorio y no puede estar vacío.");
         }
 
-        String sanitizedFilename = IngestionService.sanitizeCsvFilename(file.getOriginalFilename());
+        CsvFilename filename = CsvFilename.of(file.getOriginalFilename());
 
         byte[] content;
         try {
@@ -68,18 +68,13 @@ public class IngestionController {
             throw new InvalidIngestionFileException("No se pudo leer el contenido del archivo CSV cargado.");
         }
 
-        if (content.length == 0) {
-            throw new InvalidIngestionFileException("El archivo CSV es obligatorio y no puede estar vacío.");
-        }
-
         IngestionBatchResponse response = ingestionUseCase.uploadAndProcess(
                 new IngestionUseCase.UploadCsvCommand(
                         effectiveTenantId,
                         sourceType,
-                        sanitizedFilename,
+                        filename,
                         content,
-                        effectiveUploadedBy,
-                        currentUser.email()
+                        effectiveUploadedBy
                 )
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
