@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { fetchAuditLogs } from '@/modules/audit/api/auditApi';
+import { fetchAuditLogById } from '@/modules/audit/api/auditApi';
 import type { AuditLogEntry } from '@/modules/audit/domain/audit.types';
 import type { PageResponse } from '@/shared/types/pagination';
 import { type ApiError, parseProblemDetail } from '@/shared/types/problemDetail';
@@ -53,33 +53,26 @@ export function useAuditEventDetail({
     return findAuditEventInCache(queries, eventId);
   }, [eventId, queryClient, stateEvent]);
 
-  const fallbackQuery = useQuery<PageResponse<AuditLogEntry>, ApiError>({
-    queryKey: ['audit-logs', 'detail-fallback', tenantId, eventId],
-    queryFn: () => fetchAuditLogs({ tenantId, page: 0, size: 100 }),
+  const detailQuery = useQuery<AuditLogEntry, ApiError>({
+    queryKey: ['audit-logs', 'detail', tenantId, eventId],
+    queryFn: () => fetchAuditLogById(eventId as number, tenantId),
     enabled: eventId !== null && cachedEvent === null && Boolean(tenantId),
     retry: (failureCount, error) => {
       const parsed = parseProblemDetail(error);
-      if (parsed.status === 401 || parsed.status === 403 || parsed.status === 400) {
+      if (parsed.status === 401 || parsed.status === 403 || parsed.status === 404 || parsed.status === 400) {
         return false;
       }
       return failureCount < 1;
     },
   });
 
-  const fallbackEvent = useMemo(() => {
-    if (eventId === null || !fallbackQuery.data) {
-      return null;
-    }
-    return fallbackQuery.data.content.find((entry) => entry.id === eventId) ?? null;
-  }, [eventId, fallbackQuery.data]);
-
-  const parsedError = fallbackQuery.error ? parseProblemDetail(fallbackQuery.error) : null;
+  const parsedError = detailQuery.error ? parseProblemDetail(detailQuery.error) : null;
 
   return {
     eventId,
-    event: cachedEvent ?? fallbackEvent,
-    isLoading: cachedEvent === null && fallbackQuery.isLoading,
-    isError: cachedEvent === null && fallbackQuery.isError,
+    event: cachedEvent ?? detailQuery.data ?? null,
+    isLoading: cachedEvent === null && detailQuery.isLoading,
+    isError: cachedEvent === null && detailQuery.isError && parsedError?.status !== 404,
     error: parsedError,
   };
 }

@@ -33,6 +33,18 @@ export async function fetchAnomalies({
   return data;
 }
 
+export async function fetchAnomalyById(
+  id: number,
+  tenantId?: string,
+): Promise<ReconciliationAnomaly> {
+  const params = tenantId ? { tenantId } : undefined;
+  const { data } = await httpClient.get<ReconciliationAnomaly>(
+    `/api/v1/reconciliations/anomalies/${id}`,
+    { params },
+  );
+  return data;
+}
+
 export async function runReconciliation(tenantId?: string): Promise<ReconciliationRunResponse> {
   const params = tenantId ? { tenantId } : undefined;
   const { data } = await httpClient.post<ReconciliationRunResponse>(

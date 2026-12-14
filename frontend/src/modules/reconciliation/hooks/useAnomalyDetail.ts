@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { fetchAnomalies } from '@/modules/reconciliation/api/reconciliationApi';
+import { fetchAnomalyById } from '@/modules/reconciliation/api/reconciliationApi';
 import type { ReconciliationAnomaly } from '@/modules/reconciliation/domain/reconciliation.types';
 import type { PageResponse } from '@/shared/types/pagination';
 import { type ApiError, parseProblemDetail } from '@/shared/types/problemDetail';
@@ -53,30 +53,29 @@ export function useAnomalyDetail({ idParam, stateAnomaly, tenantId }: UseAnomaly
     return findAnomalyInCache(queries, anomalyId);
   }, [anomalyId, queryClient, stateAnomaly, updatedAnomaly]);
 
-  const fallbackQuery = useQuery<PageResponse<ReconciliationAnomaly>, ApiError>({
-    queryKey: ['anomalies', 'detail-fallback', tenantId, anomalyId],
-    queryFn: () => fetchAnomalies({ tenantId, page: 0, size: 100 }),
+  const detailQuery = useQuery<ReconciliationAnomaly, ApiError>({
+    queryKey: ['anomalies', 'detail', tenantId, anomalyId],
+    queryFn: () => fetchAnomalyById(anomalyId as number, tenantId),
     enabled: anomalyId !== null && cachedAnomaly === null,
-    retry: 1,
+    retry: (failureCount, error) => {
+      const parsed = parseProblemDetail(error);
+      if (parsed.status === 401 || parsed.status === 403 || parsed.status === 404) {
+        return false;
+      }
+      return failureCount < 1;
+    },
   });
 
-  const fallbackAnomaly = useMemo(() => {
-    if (anomalyId === null || !fallbackQuery.data) {
-      return null;
-    }
-    return fallbackQuery.data.content.find((item) => item.id === anomalyId) ?? null;
-  }, [anomalyId, fallbackQuery.data]);
-
-  const anomaly = cachedAnomaly ?? fallbackAnomaly;
-  const error: ApiError | null = fallbackQuery.error
-    ? parseProblemDetail(fallbackQuery.error)
+  const anomaly = cachedAnomaly ?? detailQuery.data ?? null;
+  const error: ApiError | null = detailQuery.error
+    ? parseProblemDetail(detailQuery.error)
     : null;
 
   return {
     anomalyId,
     anomaly,
-    isLoading: cachedAnomaly === null && fallbackQuery.isLoading,
-    isError: cachedAnomaly === null && fallbackQuery.isError,
+    isLoading: cachedAnomaly === null && detailQuery.isLoading,
+    isError: cachedAnomaly === null && detailQuery.isError && error?.status !== 404,
     error,
     setUpdatedAnomaly,
   };

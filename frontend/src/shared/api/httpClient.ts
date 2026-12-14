@@ -19,8 +19,11 @@ export function clearStoredToken(): void {
   localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
 }
 
+const resolvedBaseUrl =
+  import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '');
+
 export const httpClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8080',
+  baseURL: resolvedBaseUrl,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',

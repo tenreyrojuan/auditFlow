@@ -40,6 +40,7 @@ export async function uploadCsvBatch({
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: 120_000,
     },
   );
   return data;

@@ -12,12 +12,14 @@ import { AnomalyDetailPage } from '@/modules/reconciliation/pages/AnomalyDetailP
 import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage';
 import { NewUploadPage } from '@/modules/uploads/pages/NewUploadPage';
 import { UploadsPage } from '@/modules/uploads/pages/UploadsPage';
+import { RouteErrorFallback } from '@/shared/ui/AppErrorBoundary';
 import { AppLayout } from '@/shared/ui/AppLayout';
 
 const routes: RouteObject[] = [
   {
     path: '/login',
     element: <LoginPage />,
+    errorElement: <RouteErrorFallback />,
   },
   {
     path: '/',
@@ -26,6 +28,7 @@ const routes: RouteObject[] = [
         <AppLayout />
       </ProtectedRoute>
     ),
+    errorElement: <RouteErrorFallback />,
     children: [
       {
         index: true,

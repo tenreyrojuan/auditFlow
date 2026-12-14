@@ -44,6 +44,14 @@ interface BreadcrumbSegment {
   to?: string;
 }
 
+function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function resolveBreadcrumbs(pathname: string): readonly BreadcrumbSegment[] {
   const uploadNewMatch = /^\/uploads\/new\/?$/.exec(pathname);
   if (uploadNewMatch) {
@@ -54,18 +62,20 @@ function resolveBreadcrumbs(pathname: string): readonly BreadcrumbSegment[] {
   }
 
   const anomalyDetailMatch = /^\/reconciliation\/([^/]+)\/?$/.exec(pathname);
-  if (anomalyDetailMatch) {
+  const anomalyIdSegment = anomalyDetailMatch?.[1];
+  if (anomalyIdSegment) {
     return [
       { label: 'Conciliación', to: '/reconciliation' },
-      { label: `Anomalía #${decodeURIComponent(anomalyDetailMatch[1])}` },
+      { label: `Anomalía #${safeDecodeSegment(anomalyIdSegment)}` },
     ];
   }
 
   const auditDetailMatch = /^\/audit\/([^/]+)\/?$/.exec(pathname);
-  if (auditDetailMatch) {
+  const auditIdSegment = auditDetailMatch?.[1];
+  if (auditIdSegment) {
     return [
       { label: 'Auditoría', to: '/audit' },
-      { label: `Evento #${decodeURIComponent(auditDetailMatch[1])}` },
+      { label: `Evento #${safeDecodeSegment(auditIdSegment)}` },
     ];
   }
 

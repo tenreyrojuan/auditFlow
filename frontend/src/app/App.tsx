@@ -1,6 +1,7 @@
 import { AuthProvider } from '@/app/providers/AuthContext';
 import { QueryProvider } from '@/app/providers/QueryProvider';
 import { AppRouter, router } from '@/app/router';
+import { AppErrorBoundary } from '@/shared/ui/AppErrorBoundary';
 import { ToastProvider } from '@/shared/ui/ToastProvider';
 
 function handleLogoutNavigation() {
@@ -9,12 +10,14 @@ function handleLogoutNavigation() {
 
 export function App() {
   return (
-    <QueryProvider>
-      <ToastProvider>
-        <AuthProvider onLogout={handleLogoutNavigation}>
-          <AppRouter />
-        </AuthProvider>
-      </ToastProvider>
-    </QueryProvider>
+    <AppErrorBoundary>
+      <QueryProvider>
+        <ToastProvider>
+          <AuthProvider onLogout={handleLogoutNavigation}>
+            <AppRouter />
+          </AuthProvider>
+        </ToastProvider>
+      </QueryProvider>
+    </AppErrorBoundary>
   );
 }

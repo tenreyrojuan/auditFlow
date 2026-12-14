@@ -8,6 +8,7 @@ import { formatSourceType } from '@/shared/domain/domainLabels';
 
 export const DEFAULT_TENANT_ID = 'default-tenant';
 export const DEFAULT_UPLOADS_PAGE_SIZE = 10;
+export const MAX_CSV_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export const EXPECTED_CSV_COLUMNS =
   'cuit, issue_date, amount, currency, reference_number, description';
@@ -91,6 +92,13 @@ export function validateCsvFile(file: File | null): CsvValidationResult {
     return {
       valid: false,
       error: 'El archivo seleccionado está vacío. Verificá su contenido antes de subirlo.',
+    };
+  }
+
+  if (file.size > MAX_CSV_FILE_SIZE_BYTES) {
+    return {
+      valid: false,
+      error: 'El archivo supera el tamaño máximo permitido de 10 MB.',
     };
   }
 

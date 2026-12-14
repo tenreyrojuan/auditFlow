@@ -30,3 +30,11 @@ export async function fetchAuditLogs({
 
   return data;
 }
+
+export async function fetchAuditLogById(id: number, tenantId?: string): Promise<AuditLogEntry> {
+  const params = tenantId ? { tenantId } : undefined;
+  const { data } = await httpClient.get<AuditLogEntry>(`/api/v1/audit-logs/${id}`, {
+    params,
+  });
+  return data;
+}
