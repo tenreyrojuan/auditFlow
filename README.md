@@ -1,91 +1,57 @@
 # AuditFlow
 
-Plataforma full-stack de **auditoría financiera y conciliación contable** orientada a áreas de administración, finanzas y auditoría interna. Reemplaza el cruce manual de planillas de cálculo por un flujo controlado de ingesta CSV idempotente, detección automática de desvíos sobre MySQL, resolución mediante máquina de estados con segregación de roles, trazabilidad inmutable y vistas analíticas listas para Power BI.
+Plataforma full-stack de **auditoría financiera y conciliación contable** orientada a áreas de administración, finanzas y auditoría interna. Reemplaza el cruce manual de planillas por ingesta CSV idempotente, detección automática de desvíos sobre MySQL, flujo de resolución con segregación de roles, auditoría inmutable y vistas analíticas listas para Power BI.
 
-### Qué resuelve en la operación diaria
-* **Frena pagos duplicados:** Detecta comprobantes repetidos por CUIT, referencia e importe antes de su liquidación.
-* **Cruza facturación contra banco:** Identifica automáticamente comprobantes sin contrapartida bancaria dentro de una ventana de ±3 días.
-* **Evita reprocesos accidentales:** Reconoce el contenido exacto de cada archivo mediante SHA-256 y bloquea cargas duplicadas (`409 Conflict`).
-* **Asegura segregación de funciones:** Un analista investiga y propone resolución, pero solo un supervisor o administrador puede cerrar definitivamente una anomalía; una vez cerrada, queda inmutable y registrada en auditoría.
+## Capacidades principales
+
+* **Detección de duplicados:** identifica comprobantes repetidos por CUIT, referencia e importe dentro de una misma fuente antes de su liquidación.
+* **Cruce fiscal-bancario:** detecta comprobantes de compra/venta sin contrapartida bancaria dentro de una ventana de ±3 días.
+* **Ingesta idempotente:** valida el contenido de cada archivo CSV mediante hash SHA-256 para evitar reprocesos accidentales (`409 Conflict`).
+* **Segregación de funciones y trazabilidad:** los analistas investigan y resuelven desvíos, pero solo supervisores o administradores pueden cerrarlos definitivamente; cada transición queda registrada en un log inmutable.
+* **Precisión financiera exacta:** todos los importes se persisten y procesan con precisión decimal fija (`DECIMAL(19,4)` / `BigDecimal`) y marcas de tiempo en UTC.
 
 ---
 
-## Arquitectura y Decisiones Técnicas
-
-AuditFlow está construido como un **Monolito Modular** con separación hexagonal pragmática en el backend y arquitectura modular estrictamente alineada a **SOLID** en el frontend.
+## Arquitectura
 
 ```mermaid
 flowchart LR
-    UI["Frontend (React 19 + TS Strict)<br/>Tailwind v4 OKLCH · TanStack Query/Table"] -->|REST + JWT + RFC 7807| API["Backend (Spring Boot 3.5 · Java 25)<br/>Monolito Modular"]
-
-    subgraph API [Módulos del Backend]
-        SEC["shared/security<br/>Bucket4j + Caffeine · CORS · Headers"]
-        ID["identity<br/>JWT · RBAC"]
-        ING["ingestion<br/>SHA-256 · Spring Batch"]
-        REC["reconciliation<br/>Strategy Engine · State Machine"]
-        AUD["audit<br/>Append-Only Trail"]
-    end
-
-    ING -->|JdbcBatchItemWriter chunks 500| DB[(MySQL 8.4 + Flyway)]
-    REC -->|CQRS ligero: JDBC nativo + JPA| DB
-    AUD -->|INSERT only| DB
-    ID -->|JPA| DB
-    DB -->|Vistas SQL V2| PBI["Power BI<br/>(Conexión directa)"]
+    UI["Frontend<br/>React 19 · TypeScript · Vite"] -->|REST · JWT · RFC 7807| API["Backend<br/>Spring Boot 3.5 · Java 25"]
+    API -->|Ingesta batch · Conciliación · Auditoría| DB[(MySQL 8.4 + Flyway)]
+    DB -->|Vistas solo lectura vw_pbi_*| PBI["Power BI"]
 ```
 
-### Principios clave de ingeniería
-* **Aritmética financiera exacta:** Todos los importes se procesan con `BigDecimal` en Java y `DECIMAL(19,4)` en MySQL. No se utiliza coma flotante (`float`/`double`) en ninguna capa.
-* **Idempotencia en ingesta (SHA-256):** Cada archivo CSV subido se identifica por su hash criptográfico. Reintentos o cargas repetidas devuelven `409 Conflict` (`RFC 7807 ProblemDetail`) sin duplicar asientos.
-* **CQRS ligero para alto volumen:** Las escrituras de negocio utilizan Spring Data JPA, mientras que la ingesta masiva (`JdbcBatchItemWriter`) y los cruces de conciliación (`JdbcTemplate` con SQL nativo sobre índices compuestos) evitan la sobrecarga de hidratar grafos de entidades en memoria.
-* **Máquina de estados e inmutabilidad:** Las transiciones de anomalías están validadas en el dominio y el registro de auditoría es estrictamente *append-only* (sin operaciones `UPDATE` ni `DELETE`).
-* **UI pesimista y sistema de diseño editorial (`Tinta & Papel Contable`):** El frontend nunca aplica *optimistic updates* sobre cambios de estado contable; espera confirmación real del servidor y traduce errores `ProblemDetail`. La interfaz está documentada en `frontend/DESIGN.md`, usa tokens semánticos en `OKLCH`, tipografía `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`), vistas dedicadas por recurso (`/uploads/new`, `/reconciliation/:id`, `/audit/:id`), ordenamiento por columna, barra unificada de filtros y notificaciones flotantes (*Toast*).
-* **Cero Lombok y código explícito:** El backend utiliza Java 25 puro y `record` para DTOs, priorizando legibilidad, inmutabilidad y ausencia de generación oculta de bytecode.
-* **Tests de integración reales (sin H2):** Toda la suite de integración corre contra contenedores reales de **MySQL 8.4** mediante Testcontainers, validando migraciones de Flyway, Spring Batch, seguridad, hardening y vistas SQL.
+El backend está organizado como un monolito modular separado por dominio (`identity`, `ingestion`, `reconciliation`, `audit`, `shared`). Las escrituras transaccionales corren sobre JPA, mientras que la ingesta masiva usa Spring Batch y los cruces de conciliación ejecutan consultas SQL directas sobre índices compuestos.
 
----
-
-## Seguridad y Hardening
-
-El proyecto delega cada control defensivo en mecanismos estándar del ecosistema Spring/Java y React, verificados por tests de integración:
-
-* **Integridad de sesión y RBAC:** La identidad, el rol y el contexto del usuario se derivan exclusivamente del JWT validado en servidor (`Spring Security`), rechazando manipulación de parámetros y haciendo cumplir la segregación de funciones en cada endpoint.
-* **Rate Limiting (`429 Too Many Requests`):** Filtro HTTP con **Bucket4j** (algoritmo *Token Bucket*) respaldado por caché acotada **Caffeine** (expiración por inactividad y límite LRU), con cuotas diferenciadas para login, endpoints pesados y rutas generales, devolviendo `ProblemDetail` y cabecera `Retry-After`. Configurado con `server.forward-headers-strategy: framework` para resolver correctamente IPs detrás de reverse proxy.
-* **Prevención de SQL Injection:** Todas las consultas nativas (`JdbcTemplate` / `NamedParameterJdbcTemplate`) y JPA utilizan exclusivamente *Prepared Statements* con parámetros enlazados (`?` / `:param`), sin concatenación de strings.
-* **CORS y Cabeceras HTTP:** Lista blanca explícita de orígenes configurada vía `application.yml` (`auditflow.security.cors.allowed-origins`), métodos acotados y cabeceras defensivas nativas de Spring Security (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy`).
-* **API Stateless JWT y CSRF:** La autenticación opera vía cabecera `Authorization: Bearer` (sin cookies de sesión), eliminando la superficie clásica de CSRF; la clave de firma JWT se externaliza mediante `JWT_SECRET` con validación de entropía mínima (≥ 256 bits) al arranque.
-* **Hardening de archivos y manejo de errores:** Límite explícito de tamaño multipart (`10 MB`), validación de extensión `.csv`, sanitización del nombre de archivo contra *path traversal* (uso exclusivo de nombres temporales UUID en disco) y respuestas `500` genéricas en `GlobalExceptionHandler` sin fuga de stack traces ni detalles SQL.
-* **Defensa en Frontend:** Escapado nativo de React sin inyección directa de HTML (`dangerouslySetInnerHTML`/`eval`) y validación estricta de redirecciones post-login para prevenir *Open Redirects*.
-
----
-
-## Stack Tecnológico
+### Stack
 
 | Capa | Tecnologías |
 | :--- | :--- |
-| **Backend** | Java 25, Spring Boot 3.5.16, Spring Security (JWT), Spring Data JPA, Spring JDBC, Spring Batch, Bucket4j, Caffeine, Flyway, Maven |
-| **Base de Datos & BI** | MySQL 8.4, Vistas SQL analíticas (`V2__powerbi_views.sql`) para Power BI |
-| **Testing** | JUnit 5, MockMvc, Testcontainers (MySQL 8.4) |
-| **Frontend** | React 19, TypeScript (`strict: true`), Vite, Tailwind CSS v4 (tokens `OKLCH`, `IBM Plex Sans` / `IBM Plex Mono`), TanStack Query, TanStack Table, Axios, React Router, Lucide React |
-| **Infraestructura local** | Docker Compose |
+| **Backend** | Java 25, Spring Boot 3.5, Spring Security (JWT), Spring Data JPA, Spring JDBC, Spring Batch, Flyway, Bucket4j, Caffeine |
+| **Base de datos & BI** | MySQL 8.4, vistas SQL analíticas para Power BI |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, TanStack Table, Axios, React Router |
+| **Testing & Entorno** | JUnit 5, MockMvc, Testcontainers (MySQL 8.4), Docker Compose |
 
 ---
 
-## Módulos y Reglas de Negocio
+## Reglas de negocio y permisos
 
-### 1. Identidad y Control de Acceso (RBAC)
+### Roles (RBAC)
 
-| Rol | Cargas CSV | Ejecutar Conciliación | Revisar / Resolver Anomalías | Cerrar Anomalías (`CLOSED`) | Consultar Auditoría |
+| Rol | Cargas CSV | Ejecutar conciliación | Revisar / Resolver anomalías | Cerrar anomalías (`CLOSED`) | Consultar auditoría |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **`ANALYST`** | Sí | Sí | Sí | No (`403`) | No (`403`) |
 | **`SUPERVISOR`** | Sí | Sí | Sí | Sí | Sí |
 | **`ADMIN`** | Sí | Sí | Sí | Sí | Sí |
 
-### 2. Motor de Conciliación (`Strategy Pattern`)
-Implementado sobre la interfaz `ReconciliationRuleStrategy` para incorporar nuevas reglas sin modificar el motor (`Open/Closed Principle`):
-* **`DuplicateRecordRuleStrategy` (`HIGH`):** Detecta comprobantes repetidos dentro de una misma fuente (`source_type`) por coincidencia de `cuit`, `amount` y `reference_number`.
-* **`UnmatchedCounterpartRuleStrategy` (`MEDIUM`/`HIGH`):** Detecta comprobantes de compra/venta sin contrapartida bancaria coincidente por `cuit` y `amount` dentro de una ventana de ±3 días respecto a `issue_date`.
+### Reglas de conciliación
 
-### 3. Máquina de Estados de Anomalías
+El motor evalúa reglas extensibles de forma independiente por tenant y lote:
+
+* **Comprobantes duplicados (`HIGH`):** detecta registros repetidos dentro de una misma fuente (`source_type`) con igual CUIT, importe y número de referencia.
+* **Sin contrapartida bancaria (`MEDIUM` / `HIGH`):** detecta comprobantes de compras o ventas sin movimiento bancario equivalente en CUIT e importe dentro de ±3 días de la fecha de emisión.
+
+### Ciclo de vida de anomalías
 
 ```mermaid
 stateDiagram-v2
@@ -95,93 +61,78 @@ stateDiagram-v2
     IN_REVIEW --> OBSERVED : ANALYST / SUPERVISOR / ADMIN
     RECONCILED --> CLOSED : Solo SUPERVISOR / ADMIN
     OBSERVED --> CLOSED : Solo SUPERVISOR / ADMIN
-    CLOSED --> [*] : Inmutable (409 Conflict si se intenta modificar)
+    CLOSED --> [*] : Inmutable (409 Conflict)
 ```
 
 ---
 
-## Endpoints Principales de la API
+## Endpoints principales
 
-* **Auth:**
-  * `POST /api/v1/auth/login` — Autenticación y emisión de JWT (protegido por rate limit estricto).
+Todos los endpoints privados requieren `Authorization: Bearer <JWT>`, devuelven errores en formato **RFC 7807 (`application/problem+json`)** y aplican rate limiting por IP con cabecera `Retry-After` (`429 Too Many Requests`).
+
+* **Auth**
+  * `POST /api/v1/auth/login` — Autenticación y emisión de JWT.
   * `GET /api/v1/auth/me` — Perfil y rol del usuario autenticado.
-* **Ingesta:**
-  * `POST /api/v1/ingestions/upload` — Carga `multipart/form-data` de CSV con validación SHA-256, sanitización y procesamiento Spring Batch.
-  * `GET /api/v1/ingestions` — Historial paginado de lotes importados.
+* **Ingesta**
+  * `POST /api/v1/ingestions/upload` — Carga `multipart/form-data` de archivos `.csv` (máx. `10 MB`).
+  * `GET /api/v1/ingestions` — Listado paginado de lotes.
   * `GET /api/v1/ingestions/{id}` — Detalle y estado de un lote.
-* **Conciliación:**
-  * `POST /api/v1/reconciliations/run` — Dispara el motor de reglas sobre los registros cargados.
-  * `GET /api/v1/reconciliations/anomalies` — Listado paginado con filtros por `status` y `severity`.
-  * `PATCH /api/v1/reconciliations/anomalies/{id}/status` — Transición controlada de estado con nota de resolución y registro en auditoría.
-* **Auditoría:**
-  * `GET /api/v1/audit-logs` — Consulta paginada del log inmutable (filtrable por `entityType` y `entityId`, restringida a `SUPERVISOR`/`ADMIN`).
+* **Conciliación**
+  * `POST /api/v1/reconciliations/run` — Ejecuta el motor de reglas.
+  * `GET /api/v1/reconciliations/anomalies` — Listado paginado filtrable por `status` y `severity`.
+  * `PATCH /api/v1/reconciliations/anomalies/{id}/status` — Transición de estado con nota de resolución y registro en auditoría.
+* **Auditoría**
+  * `GET /api/v1/audit-logs` — Consulta paginada del log inmutable (`SUPERVISOR` / `ADMIN`), filtrable por `entityType` y `entityId`.
 
 ---
 
-## Estructura del Repositorio
-
-```text
-auditflow/
-├── docker-compose.yml               # MySQL 8.4 para desarrollo local
-├── backend/
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/com/auditflow/
-│       │   ├── identity/            # Usuarios, JWT, SecurityConfig, Seeder dev
-│       │   ├── ingestion/           # Subida CSV, SHA-256, Job Spring Batch
-│       │   ├── reconciliation/      # Strategy Engine, JDBC matching, State Machine
-│       │   ├── audit/               # Registro append-only y consulta paginada
-│       │   └── shared/              # GlobalExceptionHandler (RFC 7807), RateLimitingFilter (Bucket4j), PageResponse, HashUtils
-│       ├── main/resources/db/migration/
-│       │   ├── V1__init_schema.sql  # Tablas transaccionales e índices compuestos
-│       │   └── V2__powerbi_views.sql# Vistas SQL optimizadas para BI
-│       └── test/java/com/auditflow/ # Tests de integración y seguridad con Testcontainers
-└── frontend/
-    ├── DESIGN.md                    # Contrato del Design System ("Tinta & Papel Contable")
-    └── src/
-        ├── app/                     # Router, AuthContext, QueryClient
-        ├── shared/                  # httpClient, ProblemDetail parser, domainLabels, Toast, UI System OKLCH
-        └── modules/                 # Arquitectura SOLID estricta por dominio
-            ├── auth/                # domain/ · api/ · hooks/ · components/ · pages/
-            ├── uploads/             # domain/ · api/ · hooks/ · components/ · pages/
-            ├── reconciliation/      # domain/ · api/ · hooks/ · components/ · pages/
-            └── audit/               # domain/ · api/ · hooks/ · components/ · pages/
-```
-
----
-
-## Puesta en Marcha Local
+## Puesta en marcha local
 
 ### Requisitos previos
+
 * **Java 25** y **Maven 3.9+**
 * **Node.js 22 LTS** y **npm**
 * **Docker** y **Docker Compose**
 
-### 1. Levantar MySQL 8.4
-Desde la raíz del repositorio:
+### 1. Base de datos (MySQL 8.4)
+
 ```bash
 docker compose up -d
 ```
 
-### 2. Iniciar el Backend
+### 2. Backend
+
 ```bash
 cd backend
 mvn spring-boot:run
 ```
-Flyway ejecutará automáticamente `V1__init_schema.sql` y `V2__powerbi_views.sql`. En entorno local (perfil distinto de `prod` y `test`), `IdentityDataSeeder` crea de forma idempotente dos usuarios de desarrollo (`admin@auditflow.local` y `analyst@auditflow.local`; consultar `IdentityDataSeeder.java` para las credenciales locales por defecto).
 
-Para entornos productivos, definir `JWT_SECRET` (mínimo 32 caracteres aleatorios) y `AUDITFLOW_CORS_ORIGINS` con el dominio del frontend.
+Flyway aplica automáticamente el esquema y las vistas analíticas al iniciar. En entornos que no sean `prod` ni `test`, el seeder local crea dos usuarios de prueba (`admin@auditflow.local` y `analyst@auditflow.local`; ver [IdentityDataSeeder.java](backend/src/main/java/com/auditflow/identity/infrastructure/persistence/IdentityDataSeeder.java)).
 
-### 3. Iniciar el Frontend
-En otra terminal:
+### 3. Frontend
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-La aplicación estará disponible en `http://localhost:5173`. Desde la pantalla **Cargas CSV → Importar CSV** se puede descargar una plantilla lista para usar.
 
-### Formato de CSV esperado para pruebas
+Disponible en `http://localhost:5173`. Desde **Cargas CSV → Importar CSV** se puede descargar una plantilla de ejemplo.
+
+### Variables de entorno
+
+Consultar [`.env.example`](.env.example) para la lista completa. Variables críticas para producción:
+
+| Variable | Descripción | Requerida en `prod` |
+| :--- | :--- | :---: |
+| `JWT_SECRET` | Clave HMAC-SHA256 para firmar tokens (mínimo 32 bytes) | Sí |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos separados por coma (sin `*`) | Sí |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | Conexión a MySQL 8.4 | Sí |
+| `MYSQL_USER`, `MYSQL_PASSWORD` | Credenciales de base de datos | Sí |
+| `VITE_API_URL` | URL base del backend consumida por el frontend | Sí |
+
+### Formato CSV esperado
+
 ```csv
 cuit,issue_date,amount,currency,reference_number,description
 30-71123456-9,2026-12-01,12500.5000,ARS,FC-A-0001-00001001,Proveedor Norte SA
@@ -190,28 +141,25 @@ cuit,issue_date,amount,currency,reference_number,description
 
 ---
 
-## Ejecución de Tests
+## Tests
 
-La suite de integración levanta automáticamente un contenedor efímero de MySQL 8.4 vía **Testcontainers** (requiere Docker activo):
+La suite de integración levanta un contenedor efímero de MySQL 8.4 con **Testcontainers** (requiere Docker activo):
 
 ```bash
-cd backend
-mvn test
-```
+# Backend
+cd backend && mvn test
 
-Incluye cobertura de integración end-to-end para:
-* Autenticación JWT y autorización por rol (`AuthIntegrationTest`).
-* Carga de CSV con Spring Batch, exactitud de `BigDecimal` y rechazo de duplicados `409 Conflict` (`IngestionIntegrationTest`).
-* Motor de cruces JDBC, máquina de estados estricta, bloqueo por rol `403` e inmutabilidad de cierre `409` (`ReconciliationIntegrationTest`).
-* Log de auditoría inmutable y ejecución real de las vistas SQL para Power BI (`AuditAndPowerBiViewsIntegrationTest`).
-* Hardening de seguridad: Rate Limiting con Bucket4j (`429`), cabeceras HTTP, CORS, integridad de parámetros de contexto y sanitización de archivos (`SecurityHardeningIntegrationTest`).
+# Frontend (typecheck + build)
+cd frontend && npm run build
+```
 
 ---
 
 ## Integración con Power BI
 
-Las consultas analíticas se desacoplan de la API REST mediante vistas SQL definidas en `backend/src/main/resources/db/migration/V2__powerbi_views.sql`:
-* `vw_pbi_reconciliation_summary`: KPIs agregados de anomalías por estado, severidad y montos involucrados.
-* `vw_pbi_anomalies_detail`: Detalle desnormalizado listo para segmentación por fecha, CUIT, regla disparada y estado de resolución.
+Las consultas analíticas se exponen mediante vistas SQL de solo lectura definidas en [V2__powerbi_views.sql](backend/src/main/resources/db/migration/V2__powerbi_views.sql):
 
-Para conectar desde Power BI Desktop: **Obtener datos → Base de datos MySQL**, apuntar a la instancia configurada en `docker-compose.yml` (o entorno productivo con usuario de solo lectura) y seleccionar directamente las vistas `vw_pbi_*`.
+* `vw_pbi_reconciliation_summary` — KPIs agregados de anomalías por estado, severidad y montos.
+* `vw_pbi_anomalies_detail` — Detalle desnormalizado por fecha, CUIT, regla y estado de resolución.
+
+Desde Power BI Desktop: **Obtener datos → Base de datos MySQL**, conectar con un usuario de solo lectura y seleccionar las vistas `vw_pbi_*`.
