@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: auditflow-backend
+  
+  threads:
+    virtual:
+      enabled: true
 
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:auditflow}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
