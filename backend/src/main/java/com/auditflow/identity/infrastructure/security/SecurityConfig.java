@@ -1,6 +1,6 @@
 package com.auditflow.identity.infrastructure.security;
 
-import com.auditflow.shared.security.RateLimitingFilter;
+import com.auditflow.shared.infrastructure.security.RateLimitingFilter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;

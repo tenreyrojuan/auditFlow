@@ -6,7 +6,7 @@ import com.auditflow.identity.application.LoginRequest;
 import com.auditflow.identity.domain.User;
 import com.auditflow.identity.domain.UserRole;
 import com.auditflow.identity.infrastructure.persistence.JpaUserRepository;
-import com.auditflow.shared.security.RateLimitingFilter;
+import com.auditflow.shared.infrastructure.security.RateLimitingFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;

@@ -13,8 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import java.net.URI;
-import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -26,16 +25,22 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-    private static final String ERROR_TYPE_BASE = "https://auditflow.local/errors/";
+
+    private final ProblemDetailFactory problemDetailFactory;
+
+    public GlobalExceptionHandler(ProblemDetailFactory problemDetailFactory) {
+        this.problemDetailFactory = problemDetailFactory;
+    }
 
     @ExceptionHandler(DomainException.class)
     public ProblemDetail handleDomainException(DomainException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
-        problem.setType(URI.create(ERROR_TYPE_BASE + ex.getCode().toLowerCase()));
-        problem.setTitle("Error de regla de negocio");
-        problem.setProperty("code", ex.getCode());
-        problem.setProperty("timestamp", Instant.now());
-        return problem;
+        return problemDetailFactory.create(
+                ex.getStatus(),
+                ex.getCode().toLowerCase(Locale.ROOT),
+                "Error de regla de negocio",
+                ex.getMessage(),
+                ex.getCode()
+        );
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -47,70 +52,61 @@ public class GlobalExceptionHandler {
                         (first, second) -> first
                 ));
 
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return problemDetailFactory.create(
                 HttpStatus.BAD_REQUEST,
-                "La solicitud contiene campos inválidos."
+                "validation-error",
+                "Error de validación",
+                "La solicitud contiene campos inválidos.",
+                "VALIDATION_ERROR",
+                null,
+                Map.of("errors", fieldErrors)
         );
-        problem.setType(URI.create(ERROR_TYPE_BASE + "validation-error"));
-        problem.setTitle("Error de validación");
-        problem.setProperty("code", "VALIDATION_ERROR");
-        problem.setProperty("errors", fieldErrors);
-        problem.setProperty("timestamp", Instant.now());
-        return problem;
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ProblemDetail handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
         log.warn("Rejected multipart upload exceeding size limit: {}", ex.getMessage());
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return problemDetailFactory.create(
                 HttpStatus.PAYLOAD_TOO_LARGE,
-                "El archivo supera el tamaño máximo permitido (10MB)."
+                "payload-too-large",
+                "Archivo demasiado grande",
+                "El archivo supera el tamaño máximo permitido (10MB).",
+                "PAYLOAD_TOO_LARGE"
         );
-        problem.setType(URI.create(ERROR_TYPE_BASE + "payload-too-large"));
-        problem.setTitle("Archivo demasiado grande");
-        problem.setProperty("code", "PAYLOAD_TOO_LARGE");
-        problem.setProperty("timestamp", Instant.now());
-        return problem;
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return problemDetailFactory.create(
                 HttpStatus.FORBIDDEN,
-                "No tiene permisos suficientes para ejecutar esta operación."
+                "access-denied",
+                "Acceso denegado",
+                "No tiene permisos suficientes para ejecutar esta operación.",
+                "ACCESS_DENIED"
         );
-        problem.setType(URI.create(ERROR_TYPE_BASE + "access-denied"));
-        problem.setTitle("Acceso denegado");
-        problem.setProperty("code", "ACCESS_DENIED");
-        problem.setProperty("timestamp", Instant.now());
-        return problem;
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ProblemDetail handleDataAccess(DataAccessException ex) {
         log.error("Database access error intercepted by GlobalExceptionHandler", ex);
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return problemDetailFactory.create(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "Se produjo un error interno al procesar los datos."
+                "internal-error",
+                "Error interno del servidor",
+                "Se produjo un error interno al procesar los datos.",
+                "INTERNAL_ERROR"
         );
-        problem.setType(URI.create(ERROR_TYPE_BASE + "internal-error"));
-        problem.setTitle("Error interno del servidor");
-        problem.setProperty("code", "INTERNAL_ERROR");
-        problem.setProperty("timestamp", Instant.now());
-        return problem;
     }
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) {
         log.error("Unexpected server error intercepted by GlobalExceptionHandler", ex);
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        return problemDetailFactory.create(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "Se produjo un error interno inesperado."
+                "internal-error",
+                "Error interno del servidor",
+                "Se produjo un error interno inesperado.",
+                "INTERNAL_ERROR"
         );
-        problem.setType(URI.create(ERROR_TYPE_BASE + "internal-error"));
-        problem.setTitle("Error interno del servidor");
-        problem.setProperty("code", "INTERNAL_ERROR");
-        problem.setProperty("timestamp", Instant.now());
-        return problem;
     }
 }

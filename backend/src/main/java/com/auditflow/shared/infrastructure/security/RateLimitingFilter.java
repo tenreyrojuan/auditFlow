@@ -1,5 +1,6 @@
-package com.auditflow.shared.security;
+package com.auditflow.shared.infrastructure.security;
 
+import com.auditflow.shared.infrastructure.web.ProblemDetailFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -19,11 +20,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.util.Map;
 
 /**
  * In-memory Token Bucket rate limiting filter for /api/** endpoints backed by Bucket4j
@@ -36,17 +35,23 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private static final Duration BUCKET_TTL = Duration.ofMinutes(5);
     private static final Duration REFILL_PERIOD = Duration.ofMinutes(1);
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
-    private static final String ERROR_TYPE_RATE_LIMIT = "https://auditflow.local/errors/rate-limit-exceeded";
 
     private final RateLimitProperties properties;
+    private final RateLimitPolicyResolver policyResolver;
+    private final ProblemDetailFactory problemDetailFactory;
     private final ObjectMapper objectMapper;
-    private final Clock clock;
     private final Cache<String, Bucket> cache;
 
-    public RateLimitingFilter(RateLimitProperties properties, ObjectMapper objectMapper) {
+    public RateLimitingFilter(
+            RateLimitProperties properties,
+            RateLimitPolicyResolver policyResolver,
+            ProblemDetailFactory problemDetailFactory,
+            ObjectMapper objectMapper
+    ) {
         this.properties = properties;
+        this.policyResolver = policyResolver;
+        this.problemDetailFactory = problemDetailFactory;
         this.objectMapper = objectMapper;
-        this.clock = Clock.systemUTC();
         this.cache = Caffeine.newBuilder()
                 .maximumSize(MAX_BUCKETS)
                 .expireAfterAccess(BUCKET_TTL)
@@ -72,7 +77,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
         String path = normalizePath(request);
-        BucketPolicy policy = resolvePolicy(request.getMethod(), path);
+        RateLimitPolicy policy = policyResolver.resolve(request.getMethod(), path);
         String clientKey = resolveClientKey(request);
         String bucketKey = policy.category() + ":" + clientKey;
 
@@ -106,18 +111,6 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 .build();
     }
 
-    private BucketPolicy resolvePolicy(String method, String path) {
-        if (HttpMethod.POST.matches(method)) {
-            if ("/api/v1/auth/login".equals(path)) {
-                return new BucketPolicy("login", properties.loginRequestsPerMinute());
-            }
-            if ("/api/v1/ingestions/upload".equals(path) || "/api/v1/reconciliations/run".equals(path)) {
-                return new BucketPolicy("heavy", properties.heavyRequestsPerMinute());
-            }
-        }
-        return new BucketPolicy("default", properties.defaultRequestsPerMinute());
-    }
-
     private String normalizePath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         if (uri == null) {
@@ -140,27 +133,20 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             long retryAfterSeconds
     ) throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        ProblemDetail problem = problemDetailFactory.create(
                 HttpStatus.TOO_MANY_REQUESTS,
-                "Se superó el límite de solicitudes permitidas. Intente nuevamente más tarde."
+                "rate-limit-exceeded",
+                "Demasiadas solicitudes",
+                "Se superó el límite de solicitudes permitidas. Intente nuevamente más tarde.",
+                "RATE_LIMIT_EXCEEDED",
+                request.getRequestURI(),
+                Map.of("retryAfterSeconds", retryAfterSeconds)
         );
-        problem.setType(URI.create(ERROR_TYPE_RATE_LIMIT));
-        problem.setTitle("Demasiadas solicitudes");
-        String requestUri = request.getRequestURI();
-        if (requestUri != null && !requestUri.isBlank()) {
-            problem.setInstance(URI.create(requestUri));
-        }
-        problem.setProperty("code", "RATE_LIMIT_EXCEEDED");
-        problem.setProperty("retryAfterSeconds", retryAfterSeconds);
-        problem.setProperty("timestamp", Instant.now(clock));
 
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
         objectMapper.writeValue(response.getWriter(), problem);
-    }
-
-    private record BucketPolicy(String category, int limitPerMinute) {
     }
 }

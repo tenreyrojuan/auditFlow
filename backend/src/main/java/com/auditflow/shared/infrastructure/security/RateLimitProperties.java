@@ -1,4 +1,4 @@
-package com.auditflow.shared.security;
+package com.auditflow.shared.infrastructure.security;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
