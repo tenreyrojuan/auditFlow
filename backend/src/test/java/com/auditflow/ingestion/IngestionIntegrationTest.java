@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "spring.batch.job.enabled=false",
-        "spring.batch.jdbc.initialize-schema=always"
+        "spring.batch.jdbc.initialize-schema=never"
 })
 class IngestionIntegrationTest extends AbstractIntegrationTest {
 
@@ -145,5 +145,55 @@ class IngestionIntegrationTest extends AbstractIntegrationTest {
                 TENANT_ID
         );
         assertThat(totalRecordsAfterDuplicate).isEqualTo(3);
+    }
+
+    @Test
+    @WithMockUser(username = "other.tenant.analyst@auditflow.local", roles = "ANALYST")
+    void differentTenantCanUploadIdenticalCsvContentWithoutCrossTenantConflict() throws Exception {
+        String otherTenant = "tenant-ingestion-other-it";
+        String otherEmail = "other.tenant.analyst@auditflow.local";
+
+        Integer existing = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE tenant_id = ? AND email = ?",
+                Integer.class,
+                otherTenant,
+                otherEmail
+        );
+        if (existing == null || existing == 0) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO users (tenant_id, email, password_hash, full_name, role, active)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    otherTenant,
+                    otherEmail,
+                    "$2a$10$dummyhashforintegrationtestonly0000000000000000000000",
+                    "Analista Otro Tenant",
+                    "ANALYST",
+                    true
+            );
+        }
+
+        String sharedCsv = """
+                cuit,issue_date,amount,currency,reference_number,description
+                30-71123456-9,2026-01-15,12500.5000,ARS,FC-A-0001-00001234,Proveedor Norte SA
+                30-70987654-1,2026-01-16,8300.2550,ARS,FC-A-0002-00005678,Servicios Sur SRL
+                20-30445566-7,2026-01-17,45000.0000,USD,FC-B-0003-00009012,Consultora Austral
+                """;
+        MockMultipartFile sameContentFile = new MockMultipartFile(
+                "file",
+                "shared_extract.csv",
+                "text/csv",
+                sharedCsv.getBytes(StandardCharsets.UTF_8)
+        );
+
+        mockMvc.perform(multipart("/api/v1/ingestions/upload")
+                        .file(sameContentFile)
+                        .param("sourceType", "AFIP_PURCHASES")
+                        .param("tenantId", otherTenant))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.tenantId").value(otherTenant))
+                .andExpect(jsonPath("$.processedRows").value(3));
     }
 }

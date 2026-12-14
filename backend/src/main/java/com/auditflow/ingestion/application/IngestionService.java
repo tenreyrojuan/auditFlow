@@ -3,6 +3,7 @@ package com.auditflow.ingestion.application;
 import com.auditflow.ingestion.domain.DuplicateIngestionFileException;
 import com.auditflow.ingestion.domain.IngestionBatch;
 import com.auditflow.ingestion.domain.IngestionBatchNotFoundException;
+import com.auditflow.ingestion.domain.IngestionStatus;
 import com.auditflow.ingestion.infrastructure.persistence.IngestionBatchJpaRepository;
 import com.auditflow.shared.application.HashUtils;
 import com.auditflow.shared.application.PageRequests;
@@ -69,7 +70,11 @@ public class IngestionService implements IngestionUseCase {
     }
 
     private IngestionBatch registerProcessingBatch(UploadCsvCommand command, String fileHash) {
-        if (batchRepository.existsByFileHash(fileHash)) {
+        if (batchRepository.existsByTenantIdAndFileHashAndStatusNotAndDeletedAtIsNull(
+                command.tenantId(),
+                fileHash,
+                IngestionStatus.FAILED
+        )) {
             throw new DuplicateIngestionFileException(fileHash);
         }
 

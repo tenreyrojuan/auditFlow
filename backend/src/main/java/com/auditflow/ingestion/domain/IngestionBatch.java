@@ -11,7 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Tracks uploaded financial files and enforces SHA-256 idempotency via UNIQUE(file_hash).
+ * Tracks uploaded financial files and enforces tenant-scoped SHA-256 idempotency via UNIQUE(tenant_id, active_file_hash).
  */
 @Entity
 @Table(name = "ingestion_batches")
@@ -31,7 +31,7 @@ public class IngestionBatch extends BaseAuditEntity {
     @Column(name = "original_filename", nullable = false, length = 255)
     private String originalFilename;
 
-    @Column(name = "file_hash", nullable = false, unique = true, length = 64, columnDefinition = "CHAR(64)")
+    @Column(name = "file_hash", nullable = false, length = 64, columnDefinition = "CHAR(64)")
     private String fileHash;
 
     @Enumerated(EnumType.STRING)
