@@ -66,8 +66,9 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/api/v1/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/api/v1/auth/me", "/api/v1/auth/password").authenticated()
+                        .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/ingestions/**").hasAnyRole("ANALYST", "SUPERVISOR", "ADMIN")
                         .requestMatchers("/api/v1/reconciliations/**").hasAnyRole("ANALYST", "SUPERVISOR", "ADMIN")
                         .requestMatchers("/api/v1/audit-logs/**").hasAnyRole("SUPERVISOR", "ADMIN")

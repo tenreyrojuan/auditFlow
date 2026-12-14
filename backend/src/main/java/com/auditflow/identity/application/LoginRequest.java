@@ -2,6 +2,7 @@ package com.auditflow.identity.application;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record LoginRequest(
         @NotBlank(message = "El correo electrónico es obligatorio.")
@@ -9,6 +10,12 @@ public record LoginRequest(
         String email,
 
         @NotBlank(message = "La contraseña es obligatoria.")
-        String password
+        String password,
+
+        @Size(max = 64, message = "El identificador de tenant no puede superar los 64 caracteres.")
+        String tenantId
 ) {
+    public LoginRequest(String email, String password) {
+        this(email, password, null);
+    }
 }

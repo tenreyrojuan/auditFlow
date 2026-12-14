@@ -80,4 +80,22 @@ public class User extends BaseAuditEntity {
     public boolean isActive() {
         return active && !isDeleted();
     }
+
+    public void changeRole(UserRole newRole) {
+        if (newRole == null) {
+            throw new IllegalArgumentException("User role must not be null.");
+        }
+        this.role = newRole;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public void changePasswordHash(String newPasswordHash) {
+        if (newPasswordHash == null || newPasswordHash.isBlank()) {
+            throw new IllegalArgumentException("Password hash must not be blank.");
+        }
+        this.passwordHash = newPasswordHash;
+    }
 }

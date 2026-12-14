@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -35,12 +36,9 @@ public class AuthService {
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        User user = resolveUserForLogin(normalizedEmail, request.tenantId());
 
-        User user = userRepository.findByEmailAndDeletedAtIsNull(normalizedEmail)
-                .filter(User::isActive)
-                .orElseThrow(this::invalidCredentialsException);
-
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw invalidCredentialsException();
         }
 
@@ -58,6 +56,27 @@ public class AuthService {
                 jwtService.getExpirationSeconds(),
                 user.getRole()
         );
+    }
+
+    private User resolveUserForLogin(String normalizedEmail, String rawTenantId) {
+        if (rawTenantId != null && !rawTenantId.isBlank()) {
+            return userRepository
+                    .findByTenantIdAndEmailAndDeletedAtIsNull(rawTenantId.trim(), normalizedEmail)
+                    .orElseThrow(this::invalidCredentialsException);
+        }
+
+        List<User> matches = userRepository.findAllByEmailAndDeletedAtIsNull(normalizedEmail);
+        if (matches.isEmpty()) {
+            throw invalidCredentialsException();
+        }
+        if (matches.size() > 1) {
+            throw new DomainException(
+                    "TENANT_REQUIRED",
+                    "Existen múltiples cuentas asociadas a este correo. Indicá el identificador de espacio de trabajo.",
+                    HttpStatus.CONFLICT
+            );
+        }
+        return matches.getFirst();
     }
 
     private DomainException invalidCredentialsException() {
