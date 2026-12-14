@@ -1,35 +1,41 @@
--- =============================================================================
 -- V3__production_hardening.sql
--- Production hardening migration:
+-- Production hardening migration (compatible with MySQL 8.4 and TiDB):
 --   1. Multi-tenant & retry-safe ingestion hash uniqueness (excludes FAILED/deleted)
 --   2. Optimistic locking (version) & deduplication guard on reconciliation_anomalies
 --   3. Currency-aware composite index on financial_records
 --   4. Spring Batch 5.2 metadata schema managed explicitly by Flyway
--- =============================================================================
 
 -- 1. Replace global file_hash uniqueness with tenant-scoped active hash uniqueness
 ALTER TABLE ingestion_batches
-    DROP INDEX uk_ingestion_batches_file_hash,
+    DROP INDEX uk_ingestion_batches_file_hash;
+
+ALTER TABLE ingestion_batches
     ADD COLUMN active_file_hash CHAR(64)
         GENERATED ALWAYS AS (
             CASE
                 WHEN deleted_at IS NULL AND status <> 'FAILED' THEN file_hash
                 ELSE NULL
             END
-        ) STORED,
+        ) VIRTUAL;
+
+ALTER TABLE ingestion_batches
     ADD CONSTRAINT uk_ingestion_batches_tenant_active_hash
         UNIQUE (tenant_id, active_file_hash);
 
 -- 2. Add optimistic locking version and DB-level deduplication to reconciliation_anomalies
 ALTER TABLE reconciliation_anomalies
-    ADD COLUMN version BIGINT NOT NULL DEFAULT 0 AFTER resolved_at,
+    ADD COLUMN version BIGINT NOT NULL DEFAULT 0 AFTER resolved_at;
+
+ALTER TABLE reconciliation_anomalies
     ADD COLUMN active_dedup_key VARCHAR(160)
         GENERATED ALWAYS AS (
             CASE
                 WHEN deleted_at IS NULL THEN CONCAT(primary_record_id, ':', COALESCE(secondary_record_id, 0), ':', rule_code)
                 ELSE NULL
             END
-        ) STORED,
+        ) VIRTUAL;
+
+ALTER TABLE reconciliation_anomalies
     ADD CONSTRAINT uk_anomalies_tenant_active_dedup
         UNIQUE (tenant_id, active_dedup_key);
 
