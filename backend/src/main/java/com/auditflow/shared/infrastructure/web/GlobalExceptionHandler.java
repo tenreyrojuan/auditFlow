@@ -1,17 +1,28 @@
 package com.auditflow.shared.infrastructure.web;
 
 import com.auditflow.shared.domain.DomainException;
+import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +33,7 @@ import java.util.stream.Collectors;
  * Never exposes stack traces, SQL statements, or internal table names to clients.
  */
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
@@ -60,6 +72,83 @@ public class GlobalExceptionHandler {
                 "VALIDATION_ERROR",
                 null,
                 Map.of("errors", fieldErrors)
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return problemDetailFactory.create(
+                HttpStatus.BAD_REQUEST,
+                "invalid-request-body",
+                "Solicitud inválida",
+                "El cuerpo de la solicitud JSON no tiene un formato válido.",
+                "INVALID_REQUEST_BODY"
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return problemDetailFactory.create(
+                HttpStatus.BAD_REQUEST,
+                "invalid-parameter",
+                "Parámetro inválido",
+                "El parámetro '" + ex.getName() + "' tiene un formato o valor inválido.",
+                "INVALID_PARAMETER"
+        );
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class})
+    public ProblemDetail handleMissingParameter(Exception ex) {
+        return problemDetailFactory.create(
+                HttpStatus.BAD_REQUEST,
+                "missing-parameter",
+                "Parámetro obligatorio faltante",
+                "Falta un parámetro o archivo obligatorio en la solicitud.",
+                "MISSING_PARAMETER"
+        );
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ProblemDetail handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return problemDetailFactory.create(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "method-not-allowed",
+                "Método HTTP no permitido",
+                "El método HTTP utilizado no está permitido para este recurso.",
+                "METHOD_NOT_ALLOWED"
+        );
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ProblemDetail handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+        return problemDetailFactory.create(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "unsupported-media-type",
+                "Tipo de contenido no soportado",
+                "El tipo de contenido enviado en la solicitud no es compatible.",
+                "UNSUPPORTED_MEDIA_TYPE"
+        );
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResourceFound(NoResourceFoundException ex) {
+        return problemDetailFactory.create(
+                HttpStatus.NOT_FOUND,
+                "resource-not-found",
+                "Recurso no encontrado",
+                "El recurso solicitado no existe.",
+                "RESOURCE_NOT_FOUND"
+        );
+    }
+
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ProblemDetail handleOptimisticLock(Exception ex) {
+        return problemDetailFactory.create(
+                HttpStatus.CONFLICT,
+                "concurrent-modification",
+                "Conflicto de concurrencia",
+                "El registro fue modificado por otro usuario. Actualizá la vista e intentá nuevamente.",
+                "CONCURRENT_MODIFICATION"
         );
     }
 

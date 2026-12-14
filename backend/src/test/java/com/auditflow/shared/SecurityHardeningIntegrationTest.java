@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "auditflow.security.rate-limit.default-requests-per-minute=50",
         "auditflow.security.cors.allowed-origins=http://localhost:5173",
         "spring.batch.job.enabled=false",
-        "spring.batch.jdbc.initialize-schema=always"
+        "spring.batch.jdbc.initialize-schema=never"
 })
 class SecurityHardeningIntegrationTest extends AbstractIntegrationTest {
 
@@ -307,6 +307,19 @@ class SecurityHardeningIntegrationTest extends AbstractIntegrationTest {
         assertThatThrownBy(() -> new JwtProperties("short-secret-under-32-bytes", 3_600_000L, "auditflow"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("32 bytes");
+    }
+
+    @Test
+    void malformedJsonReturnsBadRequestProblemDetailAndIncludesRequestCorrelationId() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .with(remoteAddr("198.51.100.60"))
+                        .header("X-Request-Id", "req-audit-001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{invalid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string("X-Request-Id", "req-audit-001"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST_BODY"));
     }
 
     private String loginAndGetAccessToken(String clientIp) throws Exception {

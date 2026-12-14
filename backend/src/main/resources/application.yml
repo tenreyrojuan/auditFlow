@@ -1,17 +1,23 @@
 server:
   port: ${SERVER_PORT:8080}
-  forward-headers-strategy: framework
+  shutdown: graceful
+  forward-headers-strategy: native
+  error:
+    include-stacktrace: never
 
 spring:
   application:
     name: auditflow-backend
-  
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
   threads:
     virtual:
       enabled: true
 
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:auditflow}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:auditflow}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&rewriteBatchedStatements=true
     username: ${MYSQL_USER:auditflow_app}
     password: ${MYSQL_PASSWORD:auditflow_dev_change_me}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -40,7 +46,7 @@ spring:
     job:
       enabled: false
     jdbc:
-      initialize-schema: always
+      initialize-schema: never
 
   jackson:
     time-zone: UTC
@@ -61,15 +67,22 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
+      probes:
+        enabled: true
       show-details: when_authorized
+
+logging:
+  pattern:
+    level: "%5p [req=%X{requestId:-none}]"
 
 app:
   security:
     jwt:
-      # Override via JWT_SECRET env var (minimum 32 bytes for HS256)
+      # Override via JWT_SECRET env var (minimum 32 bytes for HS256).
+      # Production profile (application-prod.yml) removes this fallback and rejects dev placeholders.
       secret: ${JWT_SECRET:dev-only-insecure-secret-change-in-production-32bytes!}
       expiration-ms: ${JWT_EXPIRATION_MS:28800000}
       issuer: auditflow
