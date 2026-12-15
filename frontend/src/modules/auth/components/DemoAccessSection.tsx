@@ -4,12 +4,14 @@ import { Button } from '@/shared/ui/Button';
 export interface DemoAccessSectionProps {
   disabled: boolean;
   isLoading: boolean;
+  demoEmail: string | null;
   onDemoLogin: () => void;
 }
 
 export function DemoAccessSection({
   disabled,
   isLoading,
+  demoEmail,
   onDemoLogin,
 }: DemoAccessSectionProps) {
   return (
@@ -31,15 +33,21 @@ export function DemoAccessSection({
         {isLoading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Ingresando con cuenta de prueba...
+            Ingresando con cuenta demo...
           </>
         ) : (
-          'Ingresar con cuenta de prueba'
+          'Ingresar con cuenta demo (Administrador)'
         )}
       </Button>
 
       <p className="text-center text-xs text-ink-muted">
-        Acceso de demostración con permisos limitados
+        {demoEmail ? (
+          <>
+            Acceso demo como <span className="font-mono text-ink">{demoEmail}</span>
+          </>
+        ) : (
+          'Acceso de demostración con rol Administrador'
+        )}
       </p>
     </div>
   );

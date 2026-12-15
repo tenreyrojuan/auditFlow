@@ -49,6 +49,7 @@ export function LoginPage() {
             isSubmitting={form.isSubmitting}
             isSubmittingDemo={form.isSubmittingDemo}
             hasDemoAccess={form.hasDemoAccess}
+            demoEmail={form.demoEmail}
             errorMessage={form.errorMessage}
             onEmailChange={form.setEmail}
             onPasswordChange={form.setPassword}

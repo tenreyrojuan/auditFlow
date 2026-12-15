@@ -8,10 +8,12 @@ import { isApiError, parseProblemDetail } from '@/shared/types/problemDetail';
 
 type LoginSubmitMode = 'credentials' | 'demo' | null;
 
-const DEMO_CREDENTIALS = resolveDemoCredentials(
-  import.meta.env.VITE_DEMO_EMAIL,
-  import.meta.env.VITE_DEMO_PASSWORD,
-);
+const DEMO_CREDENTIALS = resolveDemoCredentials({
+  demoEmail: import.meta.env.VITE_DEMO_EMAIL,
+  demoPassword: import.meta.env.VITE_DEMO_PASSWORD,
+  demoAdminEmail: import.meta.env.VITE_DEMO_ADMIN_EMAIL,
+  demoAdminPassword: import.meta.env.VITE_DEMO_ADMIN_PASSWORD,
+});
 
 export interface UseLoginFormResult {
   email: string;
@@ -20,6 +22,7 @@ export interface UseLoginFormResult {
   isSubmitting: boolean;
   isSubmittingDemo: boolean;
   hasDemoAccess: boolean;
+  demoEmail: string | null;
   errorMessage: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -120,6 +123,7 @@ export function useLoginForm(): UseLoginFormResult {
     isSubmitting,
     isSubmittingDemo,
     hasDemoAccess: DEMO_CREDENTIALS !== null,
+    demoEmail: DEMO_CREDENTIALS?.email ?? null,
     errorMessage,
     isAuthenticated,
     isLoading,

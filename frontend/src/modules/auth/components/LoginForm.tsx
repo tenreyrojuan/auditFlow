@@ -10,6 +10,7 @@ export interface LoginFormProps {
   isSubmitting: boolean;
   isSubmittingDemo: boolean;
   hasDemoAccess: boolean;
+  demoEmail: string | null;
   errorMessage: string | null;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
@@ -28,6 +29,7 @@ export function LoginForm({
   isSubmitting,
   isSubmittingDemo,
   hasDemoAccess,
+  demoEmail,
   errorMessage,
   onEmailChange,
   onPasswordChange,
@@ -139,6 +141,7 @@ export function LoginForm({
         <DemoAccessSection
           disabled={isSubmitting}
           isLoading={isSubmittingDemo}
+          demoEmail={demoEmail}
           onDemoLogin={onDemoLogin}
         />
       )}
