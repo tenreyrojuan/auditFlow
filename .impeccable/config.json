@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "inter",
+        "createdAt": "2026-12-15T14:21:38.951Z",
+        "reason": "Explicitly requested by user for the public Hero Page (/) with clean open tabular numerals"
+      }
+    ]
+  }
+}

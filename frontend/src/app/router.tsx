@@ -8,6 +8,7 @@ import { ProtectedRoute } from '@/app/ProtectedRoute';
 import { AuditEventDetailPage } from '@/modules/audit/pages/AuditEventDetailPage';
 import { AuditPage } from '@/modules/audit/pages/AuditPage';
 import { LoginPage } from '@/modules/auth/pages/LoginPage';
+import { LandingPage } from '@/modules/landing/pages/LandingPage';
 import { AnomalyDetailPage } from '@/modules/reconciliation/pages/AnomalyDetailPage';
 import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage';
 import { NewUploadPage } from '@/modules/uploads/pages/NewUploadPage';
@@ -17,12 +18,16 @@ import { AppLayout } from '@/shared/ui/AppLayout';
 
 const routes: RouteObject[] = [
   {
+    path: '/',
+    element: <LandingPage />,
+    errorElement: <RouteErrorFallback />,
+  },
+  {
     path: '/login',
     element: <LoginPage />,
     errorElement: <RouteErrorFallback />,
   },
   {
-    path: '/',
     element: (
       <ProtectedRoute>
         <AppLayout />
@@ -31,27 +36,23 @@ const routes: RouteObject[] = [
     errorElement: <RouteErrorFallback />,
     children: [
       {
-        index: true,
-        element: <Navigate to="/reconciliation" replace />,
-      },
-      {
-        path: 'uploads',
+        path: '/uploads',
         element: <UploadsPage />,
       },
       {
-        path: 'uploads/new',
+        path: '/uploads/new',
         element: <NewUploadPage />,
       },
       {
-        path: 'reconciliation',
+        path: '/reconciliation',
         element: <ReconciliationPage />,
       },
       {
-        path: 'reconciliation/:id',
+        path: '/reconciliation/:id',
         element: <AnomalyDetailPage />,
       },
       {
-        path: 'audit',
+        path: '/audit',
         element: (
           <ProtectedRoute allowedRoles={['SUPERVISOR', 'ADMIN']}>
             <AuditPage />
@@ -59,7 +60,7 @@ const routes: RouteObject[] = [
         ),
       },
       {
-        path: 'audit/:id',
+        path: '/audit/:id',
         element: (
           <ProtectedRoute allowedRoles={['SUPERVISOR', 'ADMIN']}>
             <AuditEventDetailPage />
@@ -70,7 +71,7 @@ const routes: RouteObject[] = [
   },
   {
     path: '*',
-    element: <Navigate to="/reconciliation" replace />,
+    element: <Navigate to="/" replace />,
   },
 ];
 
