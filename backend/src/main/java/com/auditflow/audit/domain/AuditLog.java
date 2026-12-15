@@ -74,6 +74,34 @@ public class AuditLog {
             String reason,
             String metadataJson
     ) {
+        this(
+                tenantId,
+                entityType,
+                entityId,
+                action,
+                previousState,
+                newState,
+                actorUserId,
+                actorRole,
+                reason,
+                metadataJson,
+                null
+        );
+    }
+
+    public AuditLog(
+            String tenantId,
+            String entityType,
+            Long entityId,
+            String action,
+            String previousState,
+            String newState,
+            Long actorUserId,
+            String actorRole,
+            String reason,
+            String metadataJson,
+            Instant occurredAt
+    ) {
         this.tenantId = Objects.requireNonNull(tenantId, "tenantId must not be null");
         this.entityType = Objects.requireNonNull(entityType, "entityType must not be null");
         this.entityId = Objects.requireNonNull(entityId, "entityId must not be null");
@@ -84,6 +112,7 @@ public class AuditLog {
         this.actorRole = Objects.requireNonNull(actorRole, "actorRole must not be null");
         this.reason = reason;
         this.metadataJson = metadataJson;
+        this.occurredAt = occurredAt;
     }
 
     @PrePersist

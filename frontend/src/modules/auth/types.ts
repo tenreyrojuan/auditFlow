@@ -1,5 +1,7 @@
 export {
-  DEV_ACCOUNTS,
+  DEMO_ADMIN_DEFAULT_EMAIL,
+  DEV_ADMIN_ACCOUNT,
+  resolveLoginHintAccount,
   type AuthUser,
   type DevAccountHint,
   type LoginCredentials,

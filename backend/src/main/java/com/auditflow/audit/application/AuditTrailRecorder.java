@@ -1,5 +1,7 @@
 package com.auditflow.audit.application;
 
+import java.time.Instant;
+
 /**
  * Cross-module port for recording immutable audit entries inside business transactions.
  */
@@ -20,4 +22,6 @@ public interface AuditTrailRecorder {
     }
 
     void record(AuditEntryCommand command);
+
+    void record(AuditEntryCommand command, Instant occurredAt);
 }

@@ -135,6 +135,8 @@ Consultar [`.env.example`](.env.example) para la lista completa. Variables crít
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | Conexión a MySQL 8.4 (con `MYSQL_SSL_MODE=REQUIRED`) | Sí |
 | `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Credenciales de base de datos | Sí |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Provisiona de forma idempotente el `ADMIN` inicial en producción | Inicial |
+| `APP_SEED_DEMO_ENABLED` | Habilita el seeder idempotente de datos demo (`true` / `false`, por defecto `false`) | No |
+| `APP_SEED_DEMO_PASSWORD` | Contraseña inicial para los usuarios corporativos demo (opcional) | No |
 | `VITE_API_URL` | URL base del backend (vacío `""` detrás del proxy Nginx de producción) | Opcional |
 | `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD` | Credenciales opcionales para habilitar el acceso de prueba en un clic en `/login` (oculto si faltan o están vacías) | Opcional |
 
@@ -155,6 +157,21 @@ cuit,issue_date,amount,currency,reference_number,description
 30-71123456-9,2026-12-01,12500.5000,ARS,FC-A-0001-00001001,Proveedor Norte SA
 30-70987654-1,2026-12-05,8300.2550,ARS,FC-A-0002-00002002,Servicios Sur SRL
 ```
+
+### Datos demo y archivos CSV de prueba
+
+El proyecto incluye **10 archivos CSV realistas** que simulan 5 meses consecutivos de operación corporativa (`2026-08` a `2026-12`), disponibles en:
+
+* `backend/src/main/resources/seed/` — cargados automáticamente desde el classpath por [`DemoDataSeedRunner`](backend/src/main/java/com/auditflow/shared/infrastructure/seed/DemoDataSeedRunner.java).
+* `samples/csv/` — copia visible en el repositorio lista para cargas manuales desde la UI durante demostraciones en vivo (`extracto_bancario_2026_08.csv` ... `2026_12.csv` y `comprobantes_2026_08.csv` ... `2026_12.csv`).
+
+Para inicializar automáticamente usuarios corporativos, lotes CSV, conciliaciones, flujos de resolución y trazabilidad histórica al arrancar el backend:
+
+```bash
+APP_SEED_DEMO_ENABLED=true mvn spring-boot:run
+```
+
+El seeder corre después de `ProductionAdminBootstrapRunner` / `IdentityDataSeeder` (`@Order(100)`), utiliza un bloqueo asesor en MySQL/TiDB y valida hashes SHA-256 y usuarios existentes para garantizar **idempotencia estricta** ante reinicios múltiples (ej. Azure Container Apps). Por defecto permanece deshabilitado (`APP_SEED_DEMO_ENABLED=false`).
 
 ---
 

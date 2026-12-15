@@ -27,7 +27,7 @@ export interface UseLoginFormResult {
   setEmail: (value: string) => void;
   setPassword: (value: string) => void;
   toggleShowPassword: () => void;
-  selectDevAccount: (accountEmail: string) => void;
+  selectDevAccount: (accountEmail: string, accountPassword?: string) => void;
   handleSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   handleDemoLogin: () => Promise<void>;
 }
@@ -51,8 +51,11 @@ export function useLoginForm(): UseLoginFormResult {
     setShowPassword((previous) => !previous);
   }, []);
 
-  const selectDevAccount = useCallback((accountEmail: string) => {
+  const selectDevAccount = useCallback((accountEmail: string, accountPassword?: string) => {
     setEmail(accountEmail);
+    if (accountPassword !== undefined) {
+      setPassword(accountPassword);
+    }
     setErrorMessage(null);
   }, []);
 

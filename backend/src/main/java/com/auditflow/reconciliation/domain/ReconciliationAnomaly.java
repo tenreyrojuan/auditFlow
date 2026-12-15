@@ -131,14 +131,27 @@ public class ReconciliationAnomaly extends BaseAuditEntity {
     }
 
     public AnomalyStatus transitionTo(AnomalyStatus targetStatus, Long actorUserId, String notes) {
+        return transitionTo(targetStatus, actorUserId, notes, Instant.now());
+    }
+
+    public AnomalyStatus transitionTo(
+            AnomalyStatus targetStatus,
+            Long actorUserId,
+            String notes,
+            Instant occurredAt
+    ) {
+        Instant effectiveTime = occurredAt != null ? occurredAt : Instant.now();
         AnomalyStatus previous = this.status;
         this.status = this.status.transitionTo(targetStatus);
         if (notes != null && !notes.isBlank()) {
             this.resolutionNotes = notes;
         }
+        if (this.status == AnomalyStatus.IN_REVIEW && this.assignedTo == null) {
+            this.assignedTo = actorUserId;
+        }
         if (this.status == AnomalyStatus.CLOSED) {
             this.resolvedBy = actorUserId;
-            this.resolvedAt = Instant.now();
+            this.resolvedAt = effectiveTime;
         }
         return previous;
     }

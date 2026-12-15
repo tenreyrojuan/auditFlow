@@ -18,6 +18,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 /**
  * Application service for querying anomalies and enforcing state transitions with audit logging.
  */
@@ -75,6 +77,17 @@ public class AnomalyWorkflowService {
             TransitionAnomalyRequest request,
             AuthenticatedUser actor
     ) {
+        return transitionStatus(anomalyId, request, actor, null);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyRole('ANALYST', 'SUPERVISOR', 'ADMIN')")
+    public AnomalyResponse transitionStatus(
+            Long anomalyId,
+            TransitionAnomalyRequest request,
+            AuthenticatedUser actor,
+            Instant occurredAt
+    ) {
         if (request.targetStatus().requiresSupervisoryRole() && !actor.role().isSupervisory()) {
             throw new AccessDeniedException("Solo un SUPERVISOR o ADMIN puede cerrar una anomalía.");
         }
@@ -90,7 +103,8 @@ public class AnomalyWorkflowService {
         AnomalyStatus previousStatus = anomaly.transitionTo(
                 request.targetStatus(),
                 actor.userId(),
-                request.resolutionNote()
+                request.resolutionNote(),
+                occurredAt
         );
 
         ReconciliationAnomaly saved = anomalyRepository.save(anomaly);
@@ -106,7 +120,7 @@ public class AnomalyWorkflowService {
                 actor.role().name(),
                 request.resolutionNote(),
                 null
-        ));
+        ), occurredAt);
 
         return AnomalyResponse.from(saved);
     }

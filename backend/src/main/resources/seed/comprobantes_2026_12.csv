@@ -1,0 +1,28 @@
+cuit,issue_date,amount,currency,reference_number,description
+30-50000173-5,2026-12-01,284500.0000,ARS,FC-A-0012-00001001,Molinos Rio de la Plata SA - Factura compra insumos diciembre
+30-63945373-8,2026-12-01,131200.0000,ARS,FC-A-0012-00001002,Telecom Argentina SA - Factura abono fibra optica
+30-54668997-9,2026-12-02,438900.0000,ARS,FC-A-0012-00001003,YPF SA - Factura combustible distribucion
+30-50085862-8,2026-12-02,189400.0000,ARS,FC-A-0012-00001004,Arcor SAIC - Factura abastecimiento comedor
+30-70308853-4,2026-12-03,104600.0000,ARS,FC-A-0012-00001005,Mercado Libre SRL - Factura servicios e-commerce
+30-50279317-5,2026-12-04,615000.0000,ARS,FC-A-0012-00001006,Aluar Aluminio Argentino SAIC - Factura perfiles aluminio planta
+30-51688824-1,2026-12-04,692400.0000,ARS,FC-A-0012-00001007,Siderar Ternium Argentina SA - Factura acero estructural obra
+30-52571862-6,2026-12-05,112800.0000,ARS,FC-A-0012-00001008,Ledesma SAAI - Factura suministros oficina
+30-71458291-3,2026-12-06,332650.0000,ARS,FC-A-0012-00001021,Consultora Rioplatense Asociados SRL - Factura honorarios auditoria cierre
+30-50054804-1,2026-12-07,148200.0000,ARS,FC-A-0012-00001009,Mastellone Hermanos SA - Factura provision lacteos
+30-50119925-3,2026-12-07,548000.0000,ARS,FC-A-0012-00001010,Loma Negra CIASA - Factura materiales ampliacion
+30-61025233-4,2026-12-08,4800.0000,USD,FC-E-0012-00001011,Globant Sistemas SA - Factura licencias software anual
+30-70721668-5,2026-12-09,264900.0000,ARS,FC-A-0012-00001012,Despegar Corporativo SA - Factura viajes cierre anual
+30-58535765-9,2026-12-09,368500.0000,ARS,FC-A-0012-00001013,Pampa Energia SA - Factura energia electrica planta
+30-69726589-5,2026-12-09,219600.0000,ARS,FC-A-0012-00001024,Andreani Logistica SA - Factura logistica y distribucion diciembre
+30-69726589-5,2026-12-09,219600.0000,ARS,FC-A-0012-00001024,Andreani Logistica SA - Factura logistica y distribucion diciembre
+30-65786367-6,2026-12-10,159800.0000,ARS,FC-A-0012-00001014,Edenor Distribuidora SA - Factura servicio electrico sede
+30-65786442-7,2026-12-10,96400.0000,ARS,FC-A-0012-00001015,Metrogas SA - Factura suministro gas
+30-70884122-7,2026-12-10,548000.0000,ARS,FC-A-0012-00001022,Metalurgica del Sur SA - Factura mantenimiento maquinaria industrial
+30-50001091-2,2026-12-11,142000.0000,ARS,FC-A-0012-00001016,Cerveceria y Malteria Quilmes SAICA - Factura catering evento fin de ano
+30-53888202-0,2026-12-11,88500.0000,ARS,FC-A-0012-00001017,Laboratorios Bago SA - Factura medicina laboral diciembre
+30-50361289-1,2026-12-11,79200.0000,ARS,NC-A-0012-00001018,Editorial Perfil SA - Nota de credito ajuste pauta
+30-71904812-8,2026-12-12,1128500.0000,ARS,FC-A-0012-00001023,Soluciones IT Cordoba SA - Factura renovacion servidores datacenter
+30-71029384-6,2026-12-12,3400.0000,USD,FC-E-0012-00001020,Nube Austral Cloud Services SA - Factura infraestructura cloud diciembre
+30-68730712-9,2026-12-12,174300.0000,ARS,OP-P-0012-00001019,OCA Logistica Postal SRL - Orden de pago distribucion postal
+30-71590418-2,2026-12-13,294500.0000,ARS,OP-P-0012-00001025,Transporte Patagonico Integral SA - Orden de pago flete pendiente acreditacion
+30-70651209-4,2026-12-14,415800.0000,ARS,FC-A-0012-00001026,Ingenieria Electrica Litoral SA - Factura obra electrica en circuito pago

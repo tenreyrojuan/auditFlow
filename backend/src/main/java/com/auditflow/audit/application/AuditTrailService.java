@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Objects;
 
 /**
@@ -28,6 +29,12 @@ public class AuditTrailService implements AuditTrailRecorder {
     @Override
     @Transactional
     public void record(AuditEntryCommand command) {
+        record(command, null);
+    }
+
+    @Override
+    @Transactional
+    public void record(AuditEntryCommand command, Instant occurredAt) {
         Objects.requireNonNull(command, "Audit entry command is required");
         AuditLog entry = new AuditLog(
                 command.tenantId(),
@@ -39,7 +46,8 @@ public class AuditTrailService implements AuditTrailRecorder {
                 command.actorUserId(),
                 command.actorRole(),
                 command.reason(),
-                command.metadataJson()
+                command.metadataJson(),
+                occurredAt
         );
         auditLogRepository.save(entry);
     }

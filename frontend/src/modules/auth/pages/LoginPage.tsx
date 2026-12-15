@@ -59,7 +59,7 @@ export function LoginPage() {
 
           <DevAccountSelector
             disabled={form.isSubmitting}
-            onSelectEmail={form.selectDevAccount}
+            onSelectAccount={form.selectDevAccount}
           />
         </div>
       </main>
