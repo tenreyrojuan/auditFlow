@@ -47,11 +47,14 @@ export function LoginPage() {
             password={form.password}
             showPassword={form.showPassword}
             isSubmitting={form.isSubmitting}
+            isSubmittingDemo={form.isSubmittingDemo}
+            hasDemoAccess={form.hasDemoAccess}
             errorMessage={form.errorMessage}
             onEmailChange={form.setEmail}
             onPasswordChange={form.setPassword}
             onToggleShowPassword={form.toggleShowPassword}
             onSubmit={form.handleSubmit}
+            onDemoLogin={form.handleDemoLogin}
           />
 
           <DevAccountSelector

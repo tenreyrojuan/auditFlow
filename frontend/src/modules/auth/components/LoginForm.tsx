@@ -1,5 +1,6 @@
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import type { FormEvent } from 'react';
+import { DemoAccessSection } from '@/modules/auth/components/DemoAccessSection';
 import { Button } from '@/shared/ui/Button';
 
 export interface LoginFormProps {
@@ -7,11 +8,14 @@ export interface LoginFormProps {
   password: string;
   showPassword: boolean;
   isSubmitting: boolean;
+  isSubmittingDemo: boolean;
+  hasDemoAccess: boolean;
   errorMessage: string | null;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onToggleShowPassword: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onDemoLogin: () => void;
 }
 
 const INPUT_BASE_CLASS =
@@ -22,12 +26,16 @@ export function LoginForm({
   password,
   showPassword,
   isSubmitting,
+  isSubmittingDemo,
+  hasDemoAccess,
   errorMessage,
   onEmailChange,
   onPasswordChange,
   onToggleShowPassword,
   onSubmit,
+  onDemoLogin,
 }: LoginFormProps) {
+  const isSubmittingCredentials = isSubmitting && !isSubmittingDemo;
   return (
     <section className="rounded-md border border-hairline bg-surface p-7">
       <div className="mb-6">
@@ -110,8 +118,13 @@ export function LoginForm({
           </div>
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="mt-2 w-full py-2.5">
-          {isSubmitting ? (
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          aria-busy={isSubmittingCredentials}
+          className="mt-2 w-full py-2.5"
+        >
+          {isSubmittingCredentials ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               Verificando credenciales...
@@ -121,6 +134,14 @@ export function LoginForm({
           )}
         </Button>
       </form>
+
+      {hasDemoAccess && (
+        <DemoAccessSection
+          disabled={isSubmitting}
+          isLoading={isSubmittingDemo}
+          onDemoLogin={onDemoLogin}
+        />
+      )}
     </section>
   );
 }

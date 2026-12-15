@@ -1,14 +1,25 @@
 import { type FormEvent, useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthContext';
+import type { LoginCredentials } from '@/modules/auth/domain/auth.types';
+import { resolveDemoCredentials } from '@/modules/auth/domain/demoCredentials';
 import { resolvePostLoginRedirect } from '@/modules/auth/domain/redirect';
 import { isApiError, parseProblemDetail } from '@/shared/types/problemDetail';
+
+type LoginSubmitMode = 'credentials' | 'demo' | null;
+
+const DEMO_CREDENTIALS = resolveDemoCredentials(
+  import.meta.env.VITE_DEMO_EMAIL,
+  import.meta.env.VITE_DEMO_PASSWORD,
+);
 
 export interface UseLoginFormResult {
   email: string;
   password: string;
   showPassword: boolean;
   isSubmitting: boolean;
+  isSubmittingDemo: boolean;
+  hasDemoAccess: boolean;
   errorMessage: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -18,6 +29,7 @@ export interface UseLoginFormResult {
   toggleShowPassword: () => void;
   selectDevAccount: (accountEmail: string) => void;
   handleSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  handleDemoLogin: () => Promise<void>;
 }
 
 export function useLoginForm(): UseLoginFormResult {
@@ -29,8 +41,11 @@ export function useLoginForm(): UseLoginFormResult {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittingMode, setSubmittingMode] = useState<LoginSubmitMode>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isSubmitting = submittingMode !== null;
+  const isSubmittingDemo = submittingMode === 'demo';
 
   const toggleShowPassword = useCallback(() => {
     setShowPassword((previous) => !previous);
@@ -41,21 +56,13 @@ export function useLoginForm(): UseLoginFormResult {
     setErrorMessage(null);
   }, []);
 
-  const handleSubmit = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-
-      const trimmedEmail = email.trim();
-      if (!trimmedEmail || !password) {
-        setErrorMessage('Ingresá tu correo electrónico y contraseña.');
-        return;
-      }
-
+  const executeLogin = useCallback(
+    async (credentials: LoginCredentials, mode: Exclude<LoginSubmitMode, null>) => {
       setErrorMessage(null);
-      setIsSubmitting(true);
+      setSubmittingMode(mode);
 
       try {
-        const authenticatedUser = await login({ email: trimmedEmail, password });
+        const authenticatedUser = await login(credentials);
         const targetPath = resolvePostLoginRedirect(location.state, authenticatedUser.role);
         navigate(targetPath, { replace: true });
       } catch (error) {
@@ -69,17 +76,47 @@ export function useLoginForm(): UseLoginFormResult {
           setErrorMessage(apiError.detail || apiError.title || 'No se pudo iniciar sesión.');
         }
       } finally {
-        setIsSubmitting(false);
+        setSubmittingMode(null);
       }
     },
-    [email, password, login, navigate, location.state],
+    [login, navigate, location.state],
   );
+
+  const handleSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (isSubmitting) {
+        return;
+      }
+
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail || !password) {
+        setErrorMessage('Ingresá tu correo electrónico y contraseña.');
+        return;
+      }
+
+      await executeLogin({ email: trimmedEmail, password }, 'credentials');
+    },
+    [email, password, isSubmitting, executeLogin],
+  );
+
+  const handleDemoLogin = useCallback(async () => {
+    if (!DEMO_CREDENTIALS || isSubmitting) {
+      return;
+    }
+
+    setEmail(DEMO_CREDENTIALS.email);
+    setPassword(DEMO_CREDENTIALS.password);
+    await executeLogin(DEMO_CREDENTIALS, 'demo');
+  }, [isSubmitting, executeLogin]);
 
   return {
     email,
     password,
     showPassword,
     isSubmitting,
+    isSubmittingDemo,
+    hasDemoAccess: DEMO_CREDENTIALS !== null,
     errorMessage,
     isAuthenticated,
     isLoading,
@@ -89,5 +126,6 @@ export function useLoginForm(): UseLoginFormResult {
     toggleShowPassword,
     selectDevAccount,
     handleSubmit,
+    handleDemoLogin,
   };
 }

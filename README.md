@@ -136,6 +136,7 @@ Consultar [`.env.example`](.env.example) para la lista completa. Variables crít
 | `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Credenciales de base de datos | Sí |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Provisiona de forma idempotente el `ADMIN` inicial en producción | Inicial |
 | `VITE_API_URL` | URL base del backend (vacío `""` detrás del proxy Nginx de producción) | Opcional |
+| `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD` | Credenciales opcionales para habilitar el acceso de prueba en un clic en `/login` (oculto si faltan o están vacías) | Opcional |
 
 ### Despliegue en producción (Docker Compose)
 
