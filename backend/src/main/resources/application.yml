@@ -47,6 +47,8 @@ spring:
       enabled: false
     jdbc:
       initialize-schema: never
+      # TiDB does not support SERIALIZABLE; READ_COMMITTED is safe across MySQL 8.4 and TiDB
+      isolation-level-for-create: read_committed
 
   jackson:
     time-zone: UTC
